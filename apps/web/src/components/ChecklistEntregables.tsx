@@ -15,10 +15,12 @@ import { DialogoConfirmacion } from "@/components/DialogoConfirmacion";
 import { ErrorApi } from "@/lib/httpClient";
 import { formatearFecha } from "@/lib/formato";
 import {
+  CLAVES_DOCUMENTO,
   ETIQUETAS_ACCION_CHECKLIST,
   ETIQUETAS_ESTADO_ENTREGABLE,
   TAMANO_MAXIMO_EVIDENCIA,
   TIPOS_EVIDENCIA,
+  esClaveDocumento,
   type ChecklistHdu,
   type ClaveEntregable,
   type Entregable,
@@ -32,6 +34,19 @@ type Dialogo =
 
 function mensajeDe(error: unknown, porDefecto: string): string {
   return error instanceof ErrorApi ? error.mensaje : porDefecto;
+}
+
+/** «A, B y C». */
+function unirConY(partes: readonly string[]): string {
+  return partes.length <= 1 ? (partes[0] ?? "") : `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`;
+}
+
+/** D226: cómo se ofrece cada paso en «Pasos que contiene el documento». */
+function notaDePaso(paso: Entregable, actual: boolean): string {
+  if (actual) return " (este paso)";
+  if (paso.estado === "POR_APROBAR") return " (ya marcado)";
+  if (paso.estado === "APROBADO") return " (aprobado)";
+  return "";
 }
 
 /** Descarga por URL firmada: el navegador baja el archivo sin salir del portal. */
@@ -56,6 +71,9 @@ export function ChecklistEntregables({ hduId, hduCerrada = false }: { hduId: str
   const [texto, setTexto] = useState("");
   const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ clave: ClaveEntregable | "certificado"; mensaje: string } | null>(null);
+  // D226: otros pasos que cubre el documento que se carga (el del botón va siempre).
+  const [pasosAdicionales, setPasosAdicionales] = useState<ClaveEntregable[]>([]);
+  const [exito, setExito] = useState<string | null>(null);
 
   if (checklistQuery.isLoading) return <BloqueEstado id="checklist" estado="cargando" />;
   if (checklistQuery.isError || !checklistQuery.data) {
@@ -67,14 +85,23 @@ export function ChecklistEntregables({ hduId, hduCerrada = false }: { hduId: str
   const soloLectura = !permisos.puedeMarcar && !permisos.puedeAprobar;
   const ocupado = marcar.isPending || desmarcar.isPending || aprobar.isPending || rechazar.isPending;
 
+  // D226: los pasos de documento, en el orden del checklist.
+  const pasosDeDocumento = checklist.entregables.filter((entregable) => esClaveDocumento(entregable.clave));
+
   function abrir(tipo: "marcar" | "desmarcar" | "rechazar", entregable: Entregable) {
     setAviso(null);
+    setExito(null);
     setTipoEvidencia("ENLACE");
     setUrl("");
     setArchivo(null);
     setTexto("");
+    setPasosAdicionales([]);
     setErrorDialogo(null);
     setDialogo({ tipo, entregable });
+  }
+
+  function alternarPaso(clave: ClaveEntregable, incluir: boolean) {
+    setPasosAdicionales((actuales) => (incluir ? [...actuales, clave] : actuales.filter((item) => item !== clave)));
   }
 
   async function confirmarDialogo() {
@@ -83,12 +110,18 @@ export function ChecklistEntregables({ hduId, hduCerrada = false }: { hduId: str
     setErrorDialogo(null);
     try {
       if (dialogo.tipo === "marcar") {
+        // Se envía lo que se ve marcado: pasos de documento aún pendientes, en el orden del checklist.
+        const clavesAdicionales = esClaveDocumento(clave)
+          ? CLAVES_DOCUMENTO.filter(
+              (paso) => paso !== clave && pasosAdicionales.includes(paso) && pasosDeDocumento.some((item) => item.clave === paso && item.estado === "PENDIENTE"),
+            )
+          : [];
         if (tipoEvidencia === "ENLACE") {
           if (!/^https:\/\/\S+$/.test(url.trim())) {
             setErrorDialogo("El enlace debe comenzar con https://.");
             return;
           }
-          await marcar.mutateAsync({ clave, evidencia: { tipo: "ENLACE", url: url.trim() } });
+          await marcar.mutateAsync({ clave, evidencia: { tipo: "ENLACE", url: url.trim() }, clavesAdicionales });
         } else {
           if (!archivo) {
             setErrorDialogo("Selecciona un archivo.");
@@ -98,7 +131,12 @@ export function ChecklistEntregables({ hduId, hduCerrada = false }: { hduId: str
             setErrorDialogo("El archivo debe ser PDF, PNG o JPEG de hasta 10 MB.");
             return;
           }
-          await marcar.mutateAsync({ clave, evidencia: { tipo: "ARCHIVO", archivo } });
+          await marcar.mutateAsync({ clave, evidencia: { tipo: "ARCHIVO", archivo }, clavesAdicionales });
+        }
+        if (clavesAdicionales.length > 0) {
+          const marcados = [clave, ...clavesAdicionales];
+          const nombres = pasosDeDocumento.filter((item) => marcados.includes(item.clave)).map((item) => item.nombre);
+          setExito(`El documento quedó cargado en ${marcados.length} pasos: ${unirConY(nombres)}. Todos quedan por aprobar.`);
         }
       } else if (dialogo.tipo === "desmarcar") {
         if (!texto.trim()) {
@@ -192,6 +230,15 @@ export function ChecklistEntregables({ hduId, hduCerrada = false }: { hduId: str
           </div>
         </div>
       </div>
+
+      {exito ? (
+        <p className="mensaje-exito" role="status" data-testid="exito-checklist">
+          <span>{exito}</span>
+          <button type="button" className="boton--enlace" onClick={() => setExito(null)} aria-label="Cerrar mensaje">
+            ×
+          </button>
+        </p>
+      ) : null}
 
       <ol className="checklist-lista">
         {checklist.entregables.map((entregable) => {
@@ -407,6 +454,33 @@ export function ChecklistEntregables({ hduId, hduCerrada = false }: { hduId: str
                 />
               </div>
             )}
+            {esClaveDocumento(dialogo.entregable.clave) ? (
+              <fieldset className="campo pasos-documento" data-testid="pasos-documento">
+                <legend>Pasos que contiene el documento</legend>
+                <span className="campo-ayuda">Marca todos los pasos que trae: quedan por aprobar con esta misma evidencia.</span>
+                <ul className="pasos-documento__lista">
+                  {pasosDeDocumento.map((paso) => {
+                    const actual = paso.clave === dialogo.entregable.clave;
+                    const pendiente = paso.estado === "PENDIENTE";
+                    return (
+                      <li key={paso.clave}>
+                        <label className={pendiente && !actual ? undefined : "pasos-documento__fijo"}>
+                          <input
+                            type="checkbox"
+                            data-testid={`paso-documento-${paso.clave}`}
+                            checked={actual || (pendiente && pasosAdicionales.includes(paso.clave))}
+                            disabled={actual || !pendiente || ocupado}
+                            onChange={(evento) => alternarPaso(paso.clave, evento.target.checked)}
+                          />
+                          {paso.nombre}
+                          {notaDePaso(paso, actual)}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </fieldset>
+            ) : null}
           </>
         ) : null}
         {dialogo?.tipo === "desmarcar" || dialogo?.tipo === "rechazar" ? (

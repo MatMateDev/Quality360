@@ -80,7 +80,7 @@ describe("E5-F05 · asignación por fila", () => {
     await waitFor(() => expect(estadoFila(screen.getByTestId("fila-QTY-3"))).toContain("Lista"));
     const lista = screen.getByTestId("fila-QTY-3");
     expect(lista).toHaveAttribute("data-completa", "true");
-    expect(within(lista).getByTestId("selector-sprint")).toHaveValue(within(lista).getByRole("option", { name: "E5 Sprint 1" }).getAttribute("value"));
+    expect(within(lista).getByTestId("selector-sprint")).toHaveValue(within(lista).getByRole("option", { name: /^E5 Sprint 1 · / }).getAttribute("value"));
     expect(within(lista).getByTestId("chip-sprint-origen")).toHaveTextContent("Sprint de Jira");
     // La asignación vive en el servidor.
     expect(estadoConsulta.items.find((i) => i.codigo === "QTY-3")?.completa).toBe(true);
@@ -91,7 +91,8 @@ describe("E5-F05 · asignación por fila", () => {
     const f = await fila("QTY-1");
     await user.selectOptions(within(f).getByTestId("selector-celula"), "Clientes");
     expect(await within(f).findByTestId("chip-sprint-respaldo")).toHaveTextContent("Sprint de respaldo");
-    await user.selectOptions(within(f).getByTestId("selector-sprint"), "E5 Sprint 2");
+    const selectorSprint = within(f).getByTestId("selector-sprint");
+    await user.selectOptions(selectorSprint, within(selectorSprint).getByRole("option", { name: /^E5 Sprint 2 · / }));
     await waitFor(() => expect(within(screen.getByTestId("fila-QTY-1")).queryByTestId("chip-sprint-respaldo")).not.toBeInTheDocument());
   });
 

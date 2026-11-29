@@ -892,7 +892,7 @@ paths:
       operationId: listarSprints
       tags: [Catálogos]
       summary: Sprints
-      description: 'Catálogo cargado por la semilla. Alimenta el formulario de HDU y los filtros. E5 (D120): cada sprint trae `celulaId`, y `celulaId` filtra los de una célula (selector «Sprint de respaldo»).'
+      description: 'Catálogo cargado por la semilla. Alimenta el formulario de HDU y los filtros. E5 (D120): cada sprint trae `celulaId`, y `celulaId` filtra los de una célula (selector «Sprint de respaldo»). D225: al leer, cada célula sin un sprint vigente (fin ≥ hoy, en America/Santiago) recibe los que quedan del calendario del año: 26 sprints de dos semanas, de lunes a domingo, desde el primer lunes de enero, con nombre «Sprint AAAA.NN · Célula»; si el año ya no tiene, los del siguiente.'
       x-roles: [ADMINISTRADOR, QE, ANALISTA_QA, AUDITOR]
       x-hdu: [E2-F01#1, E2-F03#1, E7-F06#2, E5-F01#1]
       parameters:

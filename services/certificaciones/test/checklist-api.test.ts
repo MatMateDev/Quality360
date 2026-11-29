@@ -146,6 +146,70 @@ describe('Marcar y desmarcar [E3-F02] [E3-B01] [E3-B02#1]', () => {
     assert.equal(http.status, 400);
   });
 
+  it('D226: un archivo que trae varios pasos los marca todos con la misma evidencia y un evento por paso', async () => {
+    const hdu = organizacion.nuevaHdu();
+    const subida = await llamar('analista', 'post', `/v1/hdu/${hdu.id}/entregables/DASHBOARD/evidencias`, {
+      nombreArchivo: 'Informe QA.pdf',
+      tipoContenido: 'application/pdf',
+      tamanoBytes: 4096,
+    });
+    assert.equal(subida.status, 201, JSON.stringify(subida.body));
+    almacen.simularSubida('evidencias', subida.body.ruta, 4096, 'application/pdf');
+
+    const marca = await llamar('analista', 'post', `/v1/hdu/${hdu.id}/entregables/DASHBOARD/marcar`, {
+      evidencia: { tipo: 'ARCHIVO', ruta: subida.body.ruta },
+      clavesAdicionales: ['EJECUCION', 'PLAN_PRUEBAS'],
+    });
+    assert.equal(marca.status, 200, JSON.stringify(marca.body));
+    assert.equal(marca.body.clave, 'DASHBOARD');
+
+    const vista = await llamar('qe', 'get', `/v1/hdu/${hdu.id}/entregables`);
+    const porClave = new Map<string, { estado: string; evidencia: unknown }>(vista.body.entregables.map((e: { clave: string }) => [e.clave, e]));
+    for (const clave of ['PLAN_PRUEBAS', 'DASHBOARD', 'EJECUCION']) {
+      assert.equal(porClave.get(clave)?.estado, 'POR_APROBAR', clave);
+      assert.deepEqual(porClave.get(clave)?.evidencia, { tipo: 'ARCHIVO', nombre: 'Informe-QA.pdf', tipoContenido: 'application/pdf', tamanoBytes: 4096 });
+    }
+    assert.equal(porClave.get('CASOS_PRUEBA')?.estado, 'PENDIENTE');
+    // El QE descarga el mismo archivo desde cualquiera de los pasos.
+    assert.equal((await llamar('qe', 'get', `/v1/hdu/${hdu.id}/entregables/EJECUCION/evidencia`)).status, 200);
+
+    const bitacora = await llamar('analista', 'get', `/v1/hdu/${hdu.id}/entregables/bitacora`);
+    assert.deepEqual(
+      bitacora.body.eventos.filter((e: { accion: string }) => e.accion === 'MARCAR').map((e: { clave: string }) => e.clave).sort(),
+      ['DASHBOARD', 'EJECUCION', 'PLAN_PRUEBAS'],
+    );
+  });
+
+  it('D226: si un paso del documento ya está marcado no se marca ninguno; pasos fuera del documento → 400', async () => {
+    const hdu = organizacion.nuevaHdu();
+    await llamar('analista', 'post', `/v1/hdu/${hdu.id}/entregables/EVIDENCIAS/marcar`, enlace);
+
+    const conMarcado = await llamar('analista', 'post', `/v1/hdu/${hdu.id}/entregables/DEFECTOS/marcar`, { ...enlace, clavesAdicionales: ['CASOS_PRUEBA', 'EVIDENCIAS'] });
+    assert.equal(conMarcado.status, 409, JSON.stringify(conMarcado.body));
+    assert.equal(conMarcado.body.codigo, 'ENTREGABLE_YA_REGISTRADO');
+    assert.match(conMarcado.body.mensaje, /Evidencias/);
+    const vista = await llamar('analista', 'get', `/v1/hdu/${hdu.id}/entregables`);
+    const estado = (clave: string) => vista.body.entregables.find((e: { clave: string }) => e.clave === clave).estado;
+    assert.equal(estado('DEFECTOS'), 'PENDIENTE');
+    assert.equal(estado('CASOS_PRUEBA'), 'PENDIENTE');
+
+    const marcar = (clave: string, clavesAdicionales: unknown) =>
+      llamar('analista', 'post', `/v1/hdu/${hdu.id}/entregables/${clave}/marcar`, { ...enlace, clavesAdicionales });
+    for (const [clave, adicionales, campo] of [
+      ['DEFECTOS', ['APROBACION_UAT'], 'clavesAdicionales[0]'],
+      ['DEFECTOS', ['CASOS_PRUEBA', 'CASOS_PRUEBA'], 'clavesAdicionales[1]'],
+      ['DEFECTOS', ['DEFECTOS'], 'clavesAdicionales[0]'],
+      ['APROBACION_CASOS', ['CASOS_PRUEBA'], 'clavesAdicionales'],
+      ['DEFECTOS', 'CASOS_PRUEBA', 'clavesAdicionales'],
+    ] as const) {
+      const respuesta = await marcar(clave, adicionales);
+      assert.equal(respuesta.status, 400, `${clave} + ${JSON.stringify(adicionales)}`);
+      assert.equal(respuesta.body.detalles[0].campo, campo);
+    }
+    // Lista vacía: como siempre, un solo paso.
+    assert.equal((await marcar('DEFECTOS', [])).status, 200);
+  });
+
   it('[E3-F02#2] [E3-B02#1] orden libre (D130): marca un entregable con los anteriores pendientes', async () => {
     const hdu = organizacion.nuevaHdu();
     const respuesta = await llamar('analista', 'post', `/v1/hdu/${hdu.id}/entregables/EJECUCION/marcar`, enlace);

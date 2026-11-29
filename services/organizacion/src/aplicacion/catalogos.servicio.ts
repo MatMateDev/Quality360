@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ExcepcionQ360, MENSAJES, errorValidacion } from '@quality360/auth-nest';
 
 import { esQeResponsableValido } from '../dominio/reglas/alta-hdu.js';
+import { diaCalendario, estadoSprintPorFechas, sprintsPorGenerar } from '../dominio/reglas/sprint.js';
 import { SUPERVISION_REPOSITORIO, type SupervisionRepositorio } from '../dominio/repositorios/supervision.repositorio.js';
 
 import { CATALOGO_REPOSITORIO, type CatalogoRepositorio } from '../dominio/repositorios/catalogo.repositorio.js';
@@ -17,6 +18,8 @@ export interface PersonaCatalogo {
 
 @Injectable()
 export class CatalogosAplicacion {
+  private readonly registro = new Logger(CatalogosAplicacion.name);
+
   constructor(
     @Inject(CATALOGO_REPOSITORIO) private readonly catalogos: CatalogoRepositorio,
     @Inject(USUARIO_REPOSITORIO) private readonly usuarios: UsuarioRepositorio,
@@ -27,8 +30,30 @@ export class CatalogosAplicacion {
     return { items: await this.catalogos.listarCelulas() };
   }
 
-  async sprints(celulaId?: string): Promise<{ items: Sprint[] }> {
-    return { items: await this.catalogos.listarSprints(celulaId) };
+  /** Sprints ordenados por inicio; con `celulaId`, solo los de esa célula (D120). Antes se completa el calendario (D225). */
+  async sprints(celulaId?: string, ahora: Date = new Date()): Promise<{ items: Sprint[] }> {
+    const todos = await this.sprintsAlDia(ahora);
+    return { items: celulaId === undefined ? todos : todos.filter((sprint) => sprint.celulaId === celulaId) };
+  }
+
+  /**
+   * D225: una célula sin sprints vigentes recibe el resto del calendario del año (`sprintsPorGenerar`).
+   * Si el alta falla, el catálogo igual responde con lo que ya existe: el alta se reintenta en la
+   * siguiente consulta.
+   */
+  private async sprintsAlDia(ahora: Date): Promise<Sprint[]> {
+    const [celulas, sprints] = await Promise.all([this.catalogos.listarCelulas(), this.catalogos.listarSprints()]);
+    const hoy = diaCalendario(ahora);
+    const faltantes = sprintsPorGenerar(celulas, sprints, hoy);
+    if (faltantes.length === 0) return sprints;
+    try {
+      const creados = await this.catalogos.crearSprints(faltantes.map((sprint) => ({ ...sprint, estado: estadoSprintPorFechas(sprint.inicio, sprint.fin, hoy) })));
+      this.registro.log(`Calendario de sprints: ${creados} sprint(s) nuevos para ${new Set(faltantes.map((sprint) => sprint.celulaId)).size} célula(s).`);
+    } catch (error) {
+      this.registro.warn(`No se pudo completar el calendario de sprints: ${String(error)}`);
+      return sprints;
+    }
+    return this.catalogos.listarSprints();
   }
 
   /**

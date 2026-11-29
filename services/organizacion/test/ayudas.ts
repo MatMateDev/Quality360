@@ -90,7 +90,8 @@ export async function borrarCreados(creados: CreadosEnPrueba): Promise<void> {
   await prisma.hduHistorialEstado.deleteMany({ where: { hduId: { in: hdus } } });
   await prisma.historiaSprint.deleteMany({ where: { OR: [{ hduId: { in: hdus } }, { sprintId: { in: sprints } }] } });
   await prisma.hdu.deleteMany({ where: { id: { in: hdus } } });
-  await prisma.sprint.deleteMany({ where: { id: { in: sprints } } });
+  // D225: el catálogo pudo completar el calendario de sprints de las células de la prueba.
+  await prisma.sprint.deleteMany({ where: { OR: [{ id: { in: sprints } }, { celulaId: { in: celulas } }] } });
   await prisma.celula.deleteMany({ where: { id: { in: celulas } } });
   await prisma.supervision.deleteMany({ where: { OR: [{ qeId: { in: usuarios } }, { analistaId: { in: usuarios } }] } });
   await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });

@@ -3,6 +3,7 @@ import { useCelulas } from "@/api/catalogos";
 import { llamadasConsulta, useAnalistasDeQe, useQeActivos, useSprintsDeCelula } from "@/api/integraciones";
 import { useQueryClient } from "@tanstack/react-query";
 import { textoAplicarA, textoSeAplico, textoSeleccionadas } from "@/lib/mensajesAsignacion";
+import { opcionesSprintAsignables } from "@/lib/sprints";
 import type { Consulta, FilaRechazada, SolicitudEdicionItems } from "@/types/dominio";
 import { SelectorAsignacion } from "./SelectorAsignacion";
 
@@ -134,7 +135,7 @@ export function PanelAsignarGrupo({ consultaId, sugerencia, seleccion, todoElGru
           id="grupo-sprint"
           etiqueta="Sprint"
           valor={sprintId}
-          opciones={opciones(sprints.data?.items)}
+          opciones={opcionesSprintAsignables(sprints.data?.items, sprintId)}
           vacio="Propuesto por Jira (o respaldo)"
           testId="grupo-selector-sprint"
           lista

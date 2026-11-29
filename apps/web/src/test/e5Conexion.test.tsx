@@ -3,9 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { env } from "@/lib/env";
+import { rangoSprint } from "@/lib/sprints";
 import { validarConexion } from "@/lib/validacionJira";
 import { ID } from "@/mocks/data";
-import { estadoConfig, modoE5, ultimosTokens } from "@/mocks/dataE5";
+import { estadoConfig, modoE5, sprintsE5, ultimosTokens } from "@/mocks/dataE5";
 import { server } from "@/mocks/server";
 import { abrirComo } from "./renderApp";
 
@@ -145,9 +146,12 @@ describe("E5-F01 · pestaña Conexión", () => {
     await elegirDestino(user);
     await user.click(screen.getByTestId("boton-probar-guardar"));
     expect(await screen.findByTestId("mensaje-conexion-ok")).toBeInTheDocument();
-    // El sprint solo ofrece los de la célula elegida (D120).
-    const opciones = within(screen.getByTestId("campo-sprint")).getAllByRole("option").map((o) => o.textContent);
-    expect(opciones).toEqual(["Elige el sprint", "E5 Sprint 1", "E5 Sprint 2"]);
+    // El sprint solo ofrece los de la célula elegida (D120), en curso y próximos con sus fechas (D225).
+    const campo = screen.getByTestId("campo-sprint");
+    const opciones = within(campo).getAllByRole("option").map((o) => o.textContent);
+    const deClientes = sprintsE5.filter((s) => s.celulaId === ID.celClientes);
+    expect(opciones).toEqual(["Elige el sprint", ...deClientes.map((s) => `${s.nombre} · ${rangoSprint(s)}`)]);
+    expect(within(campo).getAllByRole("group").map((g) => g.getAttribute("label"))).toEqual(["En curso", "Próximos"]);
   });
 
   it("al cambiar de célula se limpia el sprint [D120]", async () => {

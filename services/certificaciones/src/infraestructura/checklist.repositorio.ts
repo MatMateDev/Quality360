@@ -242,6 +242,49 @@ async function valorAnterior(tx: Tx, hduId: string, clave: ClaveEntregable, ante
   return previo === null ? null : fotoEntregable(anterior);
 }
 
+/** Un cambio de estado de un entregable con su evento de bitácora. */
+export interface CambioEnChecklist {
+  hduId: string;
+  clave: ClaveEntregable;
+  estadoEsperado: EstadoEntregable;
+  cambio: CambioEntregable;
+  accion: AccionChecklist;
+  actor: ActorEvento;
+  motivo?: string | null;
+}
+
+/** Aplica un cambio dentro de la transacción: si el entregable ya no está en `estadoEsperado`, 409. */
+async function aplicarCambio(tx: Tx, certificacionId: string, input: CambioEnChecklist): Promise<RegistroEntregable> {
+  const filaAnterior = await tx.entregable.findUniqueOrThrow({
+    where: { certificacionId_clave: { certificacionId, clave: input.clave } },
+    include: INCLUYE_EVIDENCIA,
+  });
+  const anterior = aRegistro(filaAnterior, input.hduId);
+  const { count } = await tx.entregable.updateMany({
+    where: { id: filaAnterior.id, estado: input.estadoEsperado },
+    data: datosEntregable(input.cambio),
+  });
+  if (count === 0) throw registroYaExiste();
+  const evidencia = evidenciaNueva(input.cambio);
+  if (evidencia !== null) await tx.evidencia.create({ data: { ...evidencia, entregableId: filaAnterior.id } });
+
+  const actualizado = aRegistro(await tx.entregable.findUniqueOrThrow({ where: { id: filaAnterior.id }, include: INCLUYE_EVIDENCIA }), input.hduId);
+  await tx.eventoChecklist.create({
+    data: {
+      hduId: input.hduId,
+      clave: input.clave,
+      accion: input.accion,
+      actorId: input.actor.id,
+      actorNombre: input.actor.nombre,
+      actorRol: input.actor.rol,
+      valorAnterior: (await valorAnterior(tx, input.hduId, input.clave, anterior)) ?? Prisma.DbNull,
+      valorNuevo: fotoEntregable(actualizado) ?? Prisma.DbNull,
+      motivo: input.motivo ?? null,
+    },
+  });
+  return actualizado;
+}
+
 /** COMPLETADA con fecha de fin cuando los 10 entregables están aprobados; si no, EN_CURSO. */
 async function actualizarEstadoCertificacion(tx: Tx, certificacionId: string): Promise<void> {
   const aprobados = await tx.entregable.count({ where: { certificacionId, estado: 'APROBADO' } });
@@ -416,52 +459,34 @@ export class ChecklistRepositorio {
    * Aplica el cambio solo si el entregable sigue en `estadoEsperado` (control
    * optimista frente a dos solicitudes simultáneas) y registra el evento.
    */
-  async cambiar(input: {
-    hduId: string;
-    clave: ClaveEntregable;
-    estadoEsperado: EstadoEntregable;
-    cambio: CambioEntregable;
-    accion: AccionChecklist;
-    actor: ActorEvento;
-    motivo?: string | null;
-  }): Promise<RegistroEntregable> {
-    const certificacionId = await this.asegurarCertificacion(input.hduId);
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const filaAnterior = await tx.entregable.findUniqueOrThrow({
-          where: { certificacionId_clave: { certificacionId, clave: input.clave } },
-          include: INCLUYE_EVIDENCIA,
-        });
-        const anterior = aRegistro(filaAnterior, input.hduId);
-        const { count } = await tx.entregable.updateMany({
-          where: { id: filaAnterior.id, estado: input.estadoEsperado },
-          data: datosEntregable(input.cambio),
-        });
-        if (count === 0) throw registroYaExiste();
-        const evidencia = evidenciaNueva(input.cambio);
-        if (evidencia !== null) await tx.evidencia.create({ data: { ...evidencia, entregableId: filaAnterior.id } });
+  async cambiar(input: CambioEnChecklist): Promise<RegistroEntregable> {
+    const [actualizado] = await this.cambiarVarios([input]);
+    if (actualizado === undefined) throw new Error('cambiar: sin resultado');
+    return actualizado;
+  }
 
-        const actualizado = aRegistro(
-          await tx.entregable.findUniqueOrThrow({ where: { id: filaAnterior.id }, include: INCLUYE_EVIDENCIA }),
-          input.hduId,
-        );
-        await tx.eventoChecklist.create({
-          data: {
-            hduId: input.hduId,
-            clave: input.clave,
-            accion: input.accion,
-            actorId: input.actor.id,
-            actorNombre: input.actor.nombre,
-            actorRol: input.actor.rol,
-            valorAnterior: (await valorAnterior(tx, input.hduId, input.clave, anterior)) ?? Prisma.DbNull,
-            valorNuevo: fotoEntregable(actualizado) ?? Prisma.DbNull,
-            motivo: input.motivo ?? null,
-          },
-        });
-        await actualizarEstadoCertificacion(tx, certificacionId);
-        if (input.accion === 'MARCAR' || input.accion === 'DESMARCAR') await registrarAsignacion(tx, certificacionId, input.actor.id);
-        return actualizado;
-      });
+  /**
+   * Varios cambios de una misma HDU en una sola transacción (D226: un documento que marca varios
+   * entregables): quedan todos o ninguno, y cada entregable deja su propio evento en la bitácora.
+   */
+  async cambiarVarios(entradas: readonly CambioEnChecklist[]): Promise<RegistroEntregable[]> {
+    const primera = entradas[0];
+    if (primera === undefined) return [];
+    if (entradas.some((entrada) => entrada.hduId !== primera.hduId)) throw new Error('cambiarVarios: una sola HDU por transacción');
+    const certificacionId = await this.asegurarCertificacion(primera.hduId);
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const actualizados: RegistroEntregable[] = [];
+          for (const entrada of entradas) actualizados.push(await aplicarCambio(tx, certificacionId, entrada));
+          await actualizarEstadoCertificacion(tx, certificacionId);
+          const conAsignacion = entradas.find((entrada) => entrada.accion === 'MARCAR' || entrada.accion === 'DESMARCAR');
+          if (conAsignacion !== undefined) await registrarAsignacion(tx, certificacionId, conAsignacion.actor.id);
+          return actualizados;
+        },
+        // Hasta seis entregables con su evento cada uno: más margen que los 5 s por omisión.
+        { timeout: 15_000 },
+      );
     } catch (error) {
       if (esUnicidadViolada(error)) throw registroYaExiste();
       throw error;

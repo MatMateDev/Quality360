@@ -6,7 +6,8 @@ import { useInicioAdmin } from "@/api/inicio";
 import { BloqueEstado } from "@/components/BloqueEstado";
 import { TarjetaMetrica } from "@/components/TarjetaMetrica";
 import { TarjetaContador } from "@/components/bandeja/TarjetaContador";
-import { AnilloPorcentaje, DistribucionDona, porcentajeDe } from "@/components/dashboard/Distribucion";
+import { AnilloConDetalle, DistribucionDona } from "@/components/dashboard/Distribucion";
+import { porcentajeDe } from "@/lib/formato";
 import { ESTADOS_HDU, ETIQUETAS_ESTADO_HDU, ETIQUETAS_ROL, ROLES_CATALOGO, type EstadoHdu, type Rol } from "@/types/dominio";
 import "../../styles/qe-dashboard.css";
 import "../../styles/admin-dashboard.css";
@@ -100,7 +101,6 @@ export function AdminDashboardPage() {
           <p>Seguimiento de usuarios, roles, supervisión QA, organización e historias de usuario de toda la plataforma.</p>
         </div>
         <div className="qe-dashboard__acciones">
-          <span className="qe-dashboard__insignia">Analítica E6</span>
           <button
             type="button"
             className="qe-dashboard__boton-tema"
@@ -171,25 +171,17 @@ export function AdminDashboardPage() {
           )}
 
           {cobertura !== undefined && analistasConQe !== undefined && analistasSinQe !== undefined ? (
-            <div className="qe-dashboard__cierre">
-              <AnilloPorcentaje
-                testId="dash-admin-anillo-cobertura"
-                porcentaje={cobertura}
-                etiqueta="Cobertura"
-                descripcion="Cobertura de supervisión"
-                color="var(--q360-color-acento)"
-              />
-              <div className="qe-dashboard__cierre-detalle">
-                <h3>Cobertura de supervisión</h3>
-                <p>
-                  <strong>{analistasConQe}</strong> {plural(analistasConQe, "analista con QE vigente", "analistas con QE vigente")}
-                </p>
-                <p>
-                  <strong>{analistasSinQe}</strong> {plural(analistasSinQe, "analista sin QE", "analistas sin QE")}
-                </p>
-                <span>Proporción de analistas activos que tienen un QE supervisor vigente.</span>
-              </div>
-            </div>
+            <AnilloConDetalle
+              testId="dash-admin-anillo-cobertura"
+              porcentaje={cobertura}
+              etiqueta="Cobertura"
+              descripcion="Cobertura de supervisión"
+              color="var(--q360-color-acento)"
+              titulo="Cobertura de supervisión"
+              nota="Proporción de analistas activos que tienen un QE supervisor vigente."
+              logrado={{ etiqueta: "Con QE vigente", valor: analistasConQe, detalle: plural(analistasConQe, "analista con QE vigente", "analistas con QE vigente") }}
+              resto={{ etiqueta: "Sin QE", valor: analistasSinQe, detalle: plural(analistasSinQe, "analista sin QE", "analistas sin QE") }}
+            />
           ) : null}
         </section>
 
@@ -228,25 +220,17 @@ export function AdminDashboardPage() {
           )}
 
           {tasaCierre !== undefined && totalHdu !== undefined && cerradas !== undefined ? (
-            <div className="qe-dashboard__cierre">
-              <AnilloPorcentaje
-                testId="dash-admin-anillo-cierre"
-                porcentaje={tasaCierre}
-                etiqueta="Tasa de cierre"
-                descripcion="Tasa de cierre de HDU"
-                color="var(--q360-color-exito)"
-              />
-              <div className="qe-dashboard__cierre-detalle">
-                <h3>Certificación y cierre</h3>
-                <p>
-                  <strong>{cerradas}</strong> {plural(cerradas, "HDU cerrada", "HDU cerradas")}
-                </p>
-                <p>
-                  <strong>{totalHdu - cerradas}</strong> {plural(totalHdu - cerradas, "HDU no cerrada", "HDU no cerradas")}
-                </p>
-                <span>Proporción de HDU cerradas respecto del total de la plataforma.</span>
-              </div>
-            </div>
+            <AnilloConDetalle
+              testId="dash-admin-anillo-cierre"
+              porcentaje={tasaCierre}
+              etiqueta="Tasa de cierre"
+              descripcion="Tasa de cierre de HDU"
+              color="var(--q360-color-exito)"
+              titulo="Certificación y cierre"
+              nota="Proporción de HDU cerradas respecto del total de la plataforma."
+              logrado={{ etiqueta: "Cerradas", valor: cerradas, detalle: plural(cerradas, "HDU cerrada", "HDU cerradas") }}
+              resto={{ etiqueta: "No cerradas", valor: totalHdu - cerradas, detalle: plural(totalHdu - cerradas, "HDU no cerrada", "HDU no cerradas") }}
+            />
           ) : null}
         </section>
 

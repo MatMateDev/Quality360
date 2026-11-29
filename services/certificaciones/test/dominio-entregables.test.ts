@@ -3,8 +3,10 @@ import { describe, it } from 'node:test';
 import { ExcepcionQ360 } from '@quality360/auth-nest';
 
 import {
+  CLAVES_DOCUMENTO,
   CLAVES_ENTREGABLE,
   calcularResumen,
+  esClaveDocumento,
   evaluarCertificacion,
   exigirRelacion,
   generarFolio,
@@ -12,6 +14,7 @@ import {
   validarCertificable,
   validarDesmarcable,
   validarMarcable,
+  validarMarcables,
   validarPorAprobar,
   type ClaveEntregable,
   type EstadoEntregable,
@@ -79,6 +82,32 @@ describe('Checklist · orden libre al marcar [E3-F02#2] [E3-B02#1] [E3-B01#2] (D
 
   it('el certificado no se marca a mano (D19)', () => {
     assert.equal(codigoDe(() => validarMarcable(aprobadosHasta(8), 'CERTIFICADO')), '409 ENTREGABLE_AUTOMATICO');
+  });
+});
+
+describe('Checklist · un documento con varios pasos (D226)', () => {
+  it('los pasos de documento son los seis que arma el analista, sin aprobaciones, certificado ni cierre', () => {
+    assert.deepEqual([...CLAVES_DOCUMENTO], ['PLAN_PRUEBAS', 'DASHBOARD', 'CASOS_PRUEBA', 'EJECUCION', 'EVIDENCIAS', 'DEFECTOS']);
+    assert.equal(esClaveDocumento('APROBACION_CASOS'), false);
+    assert.equal(esClaveDocumento('DEFECTOS'), true);
+  });
+
+  it('devuelve los pasos en el orden del checklist, sin importar cómo llegan', () => {
+    assert.deepEqual(validarMarcables(new Map(), ['DEFECTOS', 'PLAN_PRUEBAS', 'EJECUCION']), ['PLAN_PRUEBAS', 'EJECUCION', 'DEFECTOS']);
+  });
+
+  it('si un paso ya está marcado o aprobado, falla nombrándolo y no deja marcar ninguno', () => {
+    const marcado = estados([['DASHBOARD', 'POR_APROBAR']]);
+    assert.equal(codigoDe(() => validarMarcables(marcado, ['PLAN_PRUEBAS', 'DASHBOARD'])), '409 ENTREGABLE_YA_REGISTRADO');
+    assert.throws(
+      () => validarMarcables(marcado, ['PLAN_PRUEBAS', 'DASHBOARD']),
+      (error: unknown) => error instanceof ExcepcionQ360 && /«Dashboard»/.test((error.getResponse() as { mensaje: string }).mensaje) && error.detalles[0]?.campo === 'DASHBOARD',
+    );
+  });
+
+  it('con un solo paso es la regla de siempre', () => {
+    assert.deepEqual(validarMarcables(new Map(), ['CIERRE_PRUEBAS']), ['CIERRE_PRUEBAS']);
+    assert.equal(codigoDe(() => validarMarcables(aprobadosHasta(8), ['CERTIFICADO'])), '409 ENTREGABLE_AUTOMATICO');
   });
 });
 

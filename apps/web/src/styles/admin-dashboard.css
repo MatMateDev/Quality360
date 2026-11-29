@@ -59,11 +59,42 @@
 }
 
 .dash-dona__segmento {
+  cursor: pointer;
   transition: opacity 0.15s ease;
 }
 
 .dash-dona--resaltada .dash-dona__segmento:not(.dash-dona__segmento--activo) {
   opacity: 0.3;
+}
+
+/* D225: con Tab, el segmento enfocado se marca con el color de foco en vez del recuadro que el
+   navegador dibuja alrededor de toda la dona; los demás ya bajan a 0,3. */
+.dash-dona__segmento:focus {
+  outline: none;
+}
+
+.dash-dona__segmento:focus-visible {
+  filter: drop-shadow(0 0 1.5px var(--q360-foco-color));
+}
+
+/* Filas de detalle de un anillo: se resaltan junto con su segmento. */
+.dash-cierre__fila {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.dash-cierre__muestra {
+  flex: none;
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+  border-radius: 50%;
+}
+
+.dash-cierre__fila--activa {
+  font-weight: 700;
 }
 
 /* Lista de partes: sin viñetas; la fila activa se resalta junto con su segmento. */

@@ -1613,7 +1613,7 @@ paths:
       operationId: listarSprints
       tags: [Catálogos]
       summary: Sprints
-      description: E5 (D120). Cada sprint trae `celulaId` y el filtro opcional `celulaId` deja solo los de esa célula. Sin el filtro, la respuesta es la certificada más ese campo.
+      description: 'E5 (D120). Cada sprint trae `celulaId` y el filtro opcional `celulaId` deja solo los de esa célula. Sin el filtro, la respuesta es la certificada más ese campo. D225: al leer, cada célula sin un sprint vigente (fin ≥ hoy, en America/Santiago) recibe los que quedan del calendario del año: 26 sprints de dos semanas, de lunes a domingo, desde el primer lunes de enero, con nombre «Sprint AAAA.NN · Célula»; si el año ya no tiene, los del siguiente.'
       x-roles: [ADMINISTRADOR, QE, ANALISTA_QA, AUDITOR]
       x-hdu: [E2-F01#1, E2-F03#1, E7-F06#2, E5-F01#1]
       parameters:

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -40,7 +40,7 @@ describe("Dashboard Administrador [E6]", () => {
     }
     expect(within(lista).getAllByRole("progressbar")).toHaveLength(ROLES_CATALOGO.length);
     expect(within(lista).queryByTestId("dash-admin-rol-LIDER_QA")).not.toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /^Usuarios activos por rol: Analista QA \d+/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /^Usuarios activos por rol: Analista QA \d+/ })).toBeInTheDocument();
     expect(screen.getByTestId("dash-admin-anillo-cobertura-valor")).toHaveTextContent(`${pct(analistasConQe, analistasActivos.length)}%`);
   });
 
@@ -56,6 +56,71 @@ describe("Dashboard Administrador [E6]", () => {
     expect(centro).toHaveTextContent(`${qe}QE · ${pct(qe, activos.length)}%`);
     await user.unhover(screen.getByTestId("dash-admin-rol-QE"));
     expect(centro).toHaveTextContent(`${activos.length}usuarios activos`);
+  });
+
+  it("D225: cada segmento de la dona responde al puntero, al toque y al teclado", async () => {
+    const user = userEvent.setup();
+    await abrirComo(ADMIN, "/admin/dashboard");
+
+    const centro = await screen.findByTestId("dash-admin-rol-centro");
+    const analistas = analistasActivos.length;
+    const segmento = screen.getByTestId("dash-admin-rol-segmento-ANALISTA_QA");
+    expect(segmento).toHaveAttribute("tabindex", "0");
+    expect(segmento).toHaveAccessibleName(`Analista QA: ${analistas} (${pct(analistas, activos.length)} %)`);
+
+    await user.hover(segmento);
+    expect(centro).toHaveTextContent(`${analistas}Analista QA · ${pct(analistas, activos.length)}%`);
+    expect(segmento).toHaveClass("dash-dona__segmento--activo");
+    await user.unhover(segmento);
+    expect(centro).toHaveTextContent(`${activos.length}usuarios activos`);
+
+    // Con Tab: el foco resalta la parte y al salir vuelve el total.
+    const qe = screen.getByTestId("dash-admin-rol-segmento-QE");
+    act(() => qe.focus());
+    expect(centro).toHaveTextContent(`QE · ${pct(activos.filter((u) => u.rol === "QE").length, activos.length)}%`);
+    act(() => qe.blur());
+    expect(centro).toHaveTextContent(`${activos.length}usuarios activos`);
+
+    // Un toque llega como puntero, foco y clic: la parte queda resaltada.
+    await user.click(segmento);
+    expect(centro).toHaveTextContent(`${analistas}Analista QA`);
+  });
+
+  it("D225: los anillos de cobertura y de cierre muestran cada parte al pasar por el segmento o por su fila", async () => {
+    const user = userEvent.setup();
+    await abrirComo(ADMIN, "/admin/dashboard");
+
+    const valorCobertura = await screen.findByTestId("dash-admin-anillo-cobertura-valor");
+    const sinQe = analistasActivos.length - analistasConQe;
+    const coberturaPct = pct(analistasConQe, analistasActivos.length);
+    expect(screen.getByRole("group", { name: `Cobertura de supervisión: ${coberturaPct} %` })).toBeInTheDocument();
+
+    await user.hover(screen.getByTestId("dash-admin-anillo-cobertura-detalle-logrado"));
+    expect(valorCobertura).toHaveTextContent(String(analistasConQe));
+    expect(valorCobertura.parentElement).toHaveTextContent(`Con QE vigente · ${coberturaPct}%`);
+    expect(screen.getByTestId("dash-admin-anillo-cobertura-detalle-logrado")).toHaveClass("dash-cierre__fila--activa");
+    await user.unhover(screen.getByTestId("dash-admin-anillo-cobertura-detalle-logrado"));
+    expect(valorCobertura).toHaveTextContent(`${coberturaPct}%`);
+
+    const cerradas = hdus.filter((h) => h.estado === "CERRADA").length;
+    const noCerradas = hdus.length - cerradas;
+    const valorCierre = screen.getByTestId("dash-admin-anillo-cierre-valor");
+    const segmentoResto = screen.getByTestId("dash-admin-anillo-cierre-resto");
+    expect(segmentoResto).toHaveAccessibleName(`No cerradas: ${noCerradas} (${100 - pct(cerradas, hdus.length)} %)`);
+    await user.hover(segmentoResto);
+    expect(valorCierre).toHaveTextContent(String(noCerradas));
+    expect(valorCierre.parentElement).toHaveTextContent(`No cerradas · ${100 - pct(cerradas, hdus.length)}%`);
+    await user.unhover(segmentoResto);
+
+    act(() => screen.getByTestId("dash-admin-anillo-cobertura-resto").focus());
+    expect(valorCobertura).toHaveTextContent(String(sinQe));
+  });
+
+  it("D225: sin la insignia «Analítica E6» en la cabecera", async () => {
+    await abrirComo(ADMIN, "/admin/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard Administrador" })).toBeInTheDocument();
+    expect(screen.queryByText("Analítica E6")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Modo oscuro/ })).toBeInTheDocument();
   });
 
   it("distribuye todas las HDU de la plataforma por estado y calcula la tasa de cierre", async () => {
