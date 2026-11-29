@@ -116,6 +116,37 @@ export function validarMarcable(estados: EstadosPorClave, clave: ClaveEntregable
   if (estadoDe(estados, clave) !== 'PENDIENTE') throw conflicto('ENTREGABLE_YA_REGISTRADO');
 }
 
+/**
+ * D226: pasos que un mismo documento puede cubrir (un plan que trae el dashboard y los casos, por
+ * ejemplo). Las aprobaciones, el certificado y el cierre llevan su propia evidencia.
+ */
+export const CLAVES_DOCUMENTO: readonly ClaveEntregable[] = ['PLAN_PRUEBAS', 'DASHBOARD', 'CASOS_PRUEBA', 'EJECUCION', 'EVIDENCIAS', 'DEFECTOS'];
+
+export function esClaveDocumento(clave: ClaveEntregable): boolean {
+  return CLAVES_DOCUMENTO.includes(clave);
+}
+
+/**
+ * D226: los entregables que marca una misma evidencia, en el orden del checklist. Cada uno debe poder
+ * marcarse (`validarMarcable`); si alguno no puede, no se marca ninguno y el error lo nombra.
+ */
+export function validarMarcables(estados: EstadosPorClave, claves: readonly ClaveEntregable[]): ClaveEntregable[] {
+  const ordenadas = CLAVES_ENTREGABLE.filter((clave) => claves.includes(clave));
+  if (ordenadas.length === 1) {
+    validarMarcable(estados, ordenadas[0] as ClaveEntregable);
+    return ordenadas;
+  }
+  for (const clave of ordenadas) {
+    if (clave === 'CERTIFICADO') throw conflicto('ENTREGABLE_AUTOMATICO');
+    if (estadoDe(estados, clave) !== 'PENDIENTE') {
+      throw conflicto('ENTREGABLE_YA_REGISTRADO', `«${NOMBRES_ENTREGABLE[clave]}» ya está marcado: quítalo de los pasos del documento.`, [
+        { campo: clave, codigo: 'NO_PERMITIDO', mensaje: `${NOMBRES_ENTREGABLE[clave]} ya tiene evidencia.` },
+      ]);
+    }
+  }
+  return ordenadas;
+}
+
 /** Desmarcar: solo lo marcado y nunca el certificado (E3-F02#3, D19). Sin orden de retroceso (D130). */
 export function validarDesmarcable(estados: EstadosPorClave, clave: ClaveEntregable): void {
   if (clave === 'CERTIFICADO') {

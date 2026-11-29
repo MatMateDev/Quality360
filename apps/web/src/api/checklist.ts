@@ -56,11 +56,21 @@ export type EvidenciaAMarcar = { tipo: "ENLACE"; url: string } | { tipo: "ARCHIV
 /**
  * E3-F02#1: marca con evidencia. Un archivo se sube primero directo a Supabase
  * Storage con la URL firmada que emite Certificaciones (D20) y luego se marca.
+ * D226: `clavesAdicionales` son los otros pasos que cubre el mismo documento; el archivo
+ * se sube una sola vez, bajo el paso desde el que se carga, y todos quedan por aprobar.
  */
 export function useMarcarEntregable(hduId: string) {
   const invalidar = useInvalidarChecklist(hduId);
   return useMutation({
-    mutationFn: async ({ clave, evidencia }: { clave: ClaveEntregable; evidencia: EvidenciaAMarcar }) => {
+    mutationFn: async ({
+      clave,
+      evidencia,
+      clavesAdicionales = [],
+    }: {
+      clave: ClaveEntregable;
+      evidencia: EvidenciaAMarcar;
+      clavesAdicionales?: readonly ClaveEntregable[];
+    }) => {
       let entrada: EntradaEvidencia;
       if (evidencia.tipo === "ENLACE") {
         entrada = { tipo: "ENLACE", url: evidencia.url };
@@ -83,7 +93,9 @@ export function useMarcarEntregable(hduId: string) {
         }
         entrada = { tipo: "ARCHIVO", ruta: subida.ruta };
       }
-      return http.post<Entregable>(`/v1/hdu/${hduId}/entregables/${clave}/marcar`, { evidencia: entrada });
+      // Sin pasos adicionales el cuerpo queda como antes de D226.
+      const cuerpo = clavesAdicionales.length > 0 ? { evidencia: entrada, clavesAdicionales: [...clavesAdicionales] } : { evidencia: entrada };
+      return http.post<Entregable>(`/v1/hdu/${hduId}/entregables/${clave}/marcar`, cuerpo);
     },
     onSuccess: invalidar,
   });

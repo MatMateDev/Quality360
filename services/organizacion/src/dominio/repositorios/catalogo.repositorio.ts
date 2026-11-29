@@ -21,6 +21,11 @@ export interface CatalogoRepositorio {
 
   /** Alta idempotente por nombre (sin distinguir mayúsculas) — carga semilla. */
   crearCelulaSiNoExiste(nombre: string): Promise<{ creado: boolean; celula: Celula }>;
+  /**
+   * Alta en bloque del calendario de sprints (D225). Omite los nombres que ya existen (otra solicitud
+   * pudo crearlos al mismo tiempo) y devuelve cuántos creó.
+   */
+  crearSprints(datos: readonly { nombre: string; inicio: Date; fin: Date; estado: EstadoSprint; celulaId: string }[]): Promise<number>;
   /** Alta idempotente por nombre (sin distinguir mayúsculas) — carga semilla. */
   crearSprintSiNoExiste(datos: {
     nombre: string;

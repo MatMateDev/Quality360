@@ -198,6 +198,11 @@ paths:
         - `CERTIFICADO` no se marca a mano: 409 `ENTREGABLE_AUTOMATICO` (D19).
         - Queda `POR_APROBAR` con evidencia, analista y fecha, y se registra el
           evento `MARCAR` en la bitácora (E3-F02#1, E3-B01#1, E3-B04#1).
+        - D226: con `clavesAdicionales`, la misma evidencia marca también esos pasos,
+          en una sola transacción y con un evento `MARCAR` por paso. Si alguno ya está
+          marcado: 409 `ENTREGABLE_YA_REGISTRADO` y no se marca ninguno. Un paso que no
+          es de documento, repetido o el de la ruta: 400. Un archivo se sube una vez,
+          bajo la ruta del paso de la URL. La respuesta es ese paso.
       x-roles: [ANALISTA_QA]
       x-hdu: [E3-F02#1, E3-F02#2, E3-B01#1, E3-B01#2, E3-B01#3, E3-B02#1, E3-B04#1, E7-B02#3]
       requestBody:

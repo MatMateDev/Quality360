@@ -26,6 +26,7 @@ import {
   validarCertificable,
   validarDesmarcable,
   validarMarcable,
+  validarMarcables,
   validarPorAprobar,
   type ClaveEntregable,
   type EstadoEntregable,
@@ -210,11 +211,22 @@ export class ChecklistAplicacion {
     };
   }
 
-  /** Marca con evidencia: queda POR_APROBAR (E3-F02#1, E3-B01#1). */
-  async marcar(hduId: string, clave: ClaveEntregable, evidencia: EntradaEvidencia, contexto: ContextoSolicitud): Promise<EntregableVista> {
+  /**
+   * Marca con evidencia: queda POR_APROBAR (E3-F02#1, E3-B01#1). D226: `clavesAdicionales` son otros
+   * pasos que cubre el mismo documento o enlace; quedan todos POR_APROBAR con esa evidencia, en una
+   * sola transacción, y cada uno con su evento en la bitácora. El archivo se sube una vez, bajo la
+   * ruta del paso desde el que se cargó (`clave`). Devuelve ese paso.
+   */
+  async marcar(
+    hduId: string,
+    clave: ClaveEntregable,
+    evidencia: EntradaEvidencia,
+    contexto: ContextoSolicitud,
+    clavesAdicionales: readonly ClaveEntregable[] = [],
+  ): Promise<EntregableVista> {
     const acceso = await this.organizacion.accesoHdu(hduId, contexto);
     exigirRelacion(acceso.relacion, 'ANALISTA_ASIGNADO', acceso.hdu.estado, 'marcar');
-    validarMarcable(estadosDe(await this.repositorio.listar(hduId)), clave);
+    const claves = validarMarcables(estadosDe(await this.repositorio.listar(hduId)), [clave, ...clavesAdicionales]);
 
     const datosEvidencia =
       evidencia.tipo === 'ENLACE'
@@ -222,25 +234,28 @@ export class ChecklistAplicacion {
         : await this.evidenciaDeArchivo(hduId, clave, evidencia.ruta);
 
     const ahora = new Date();
-    const actualizado = await this.repositorio.cambiar({
-      hduId,
-      clave,
-      estadoEsperado: 'PENDIENTE',
-      accion: 'MARCAR',
-      actor: actorEvento(acceso),
-      cambio: {
-        estado: 'POR_APROBAR',
-        ...datosEvidencia,
-        evidenciaFolio: null,
-        completadoPorId: acceso.actor.id,
-        completadoPorNombre: acceso.actor.nombre,
-        completadoEn: ahora,
-        aprobadoPorId: null,
-        aprobadoPorNombre: null,
-        aprobadoEn: null,
-      },
-    });
-    return vistaEntregable(clave, actualizado);
+    const actor = actorEvento(acceso);
+    const actualizados = await this.repositorio.cambiarVarios(
+      claves.map((cada) => ({
+        hduId,
+        clave: cada,
+        estadoEsperado: 'PENDIENTE' as const,
+        accion: 'MARCAR' as const,
+        actor,
+        cambio: {
+          estado: 'POR_APROBAR' as const,
+          ...datosEvidencia,
+          evidenciaFolio: null,
+          completadoPorId: acceso.actor.id,
+          completadoPorNombre: acceso.actor.nombre,
+          completadoEn: ahora,
+          aprobadoPorId: null,
+          aprobadoPorNombre: null,
+          aprobadoEn: null,
+        },
+      })),
+    );
+    return vistaEntregable(clave, actualizados[claves.indexOf(clave)]);
   }
 
   /** Desmarca con motivo: vuelve a PENDIENTE y queda el retroceso en la bitácora (E3-F02#3, E3-B04#2). */

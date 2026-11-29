@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCelulas } from "@/api/catalogos";
 import { llamadasConsulta, useAnalistasDeQe, useEditarItemsConsulta, useQeActivos, useSprintsDeCelula } from "@/api/integraciones";
 import { ErrorApi } from "@/lib/httpClient";
+import { opcionesSprintAsignables } from "@/lib/sprints";
 import {
   TEXTO_FALLA_CONFIRMAR,
   TEXTO_FILA_EN_CURSO,
@@ -87,7 +88,8 @@ export function useAsignacionFila({ item, consultaId, onAnunciar, onErrorDeConsu
   const opcionesCelula = (celulas.data?.items ?? []).map((c) => ({ valor: c.id, etiqueta: c.nombre }));
   const opcionesQe = (qes.data?.items ?? []).map((p) => ({ valor: p.id, etiqueta: p.nombre }));
   const opcionesAnalista = (analistas.data?.items ?? []).map((p) => ({ valor: p.id, etiqueta: p.nombre }));
-  const opcionesSprint = (sprints.data?.items ?? []).map((s) => ({ valor: s.id, etiqueta: s.nombre }));
+  // D225: solo el sprint en curso y los próximos; el ya elegido se conserva aunque haya terminado.
+  const opcionesSprint = opcionesSprintAsignables(sprints.data?.items, a?.sprint?.id ?? "");
   const sinAnalistas = Boolean(qeId) && analistas.isSuccess && opcionesAnalista.length === 0;
   const nombreQe = a?.qeResponsable?.nombre ?? "";
   const catalogoCaido = [celulas, qes].some((q) => q.isError) || (Boolean(qeId) && analistas.isError) || (Boolean(celulaId) && sprints.isError);

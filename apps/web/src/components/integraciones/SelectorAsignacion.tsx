@@ -3,6 +3,36 @@ import type { ReactNode } from "react";
 export interface OpcionAsignacion {
   valor: string;
   etiqueta: string;
+  /** Con grupo, las opciones seguidas del mismo grupo van en un `<optgroup>` (sprints «En curso» y «Próximos», D225). */
+  grupo?: string;
+}
+
+/** Las opciones de un `<select>`, agrupadas en `<optgroup>` cuando traen grupo. */
+export function OpcionesAgrupadas({ opciones }: { opciones: readonly OpcionAsignacion[] }) {
+  const bloques: Array<{ grupo?: string; opciones: OpcionAsignacion[] }> = [];
+  for (const opcion of opciones) {
+    const ultimo = bloques.at(-1);
+    if (ultimo && ultimo.grupo === opcion.grupo) ultimo.opciones.push(opcion);
+    else bloques.push({ grupo: opcion.grupo, opciones: [opcion] });
+  }
+  return (
+    <>
+      {bloques.map((bloque, indice) => {
+        const filas = bloque.opciones.map((o) => (
+          <option key={o.valor} value={o.valor} title={o.etiqueta}>
+            {o.etiqueta}
+          </option>
+        ));
+        return bloque.grupo ? (
+          <optgroup key={`${bloque.grupo}-${indice}`} label={bloque.grupo}>
+            {filas}
+          </optgroup>
+        ) : (
+          filas
+        );
+      })}
+    </>
+  );
 }
 
 interface Props {
@@ -43,7 +73,7 @@ export function SelectorAsignacion({ id, etiqueta, nombreAccesible, valor, opcio
         data-testid={testId}
         aria-label={nombreAccesible}
         value={valor}
-        size={lista ? Math.min(6, todas.length + 1) : undefined}
+        size={lista ? Math.min(6, todas.length + 1 + new Set(todas.flatMap((o) => (o.grupo ? [o.grupo] : []))).size) : undefined}
         disabled={deshabilitado}
         aria-invalid={error ? true : undefined}
         aria-busy={ocupado || undefined}
@@ -51,11 +81,7 @@ export function SelectorAsignacion({ id, etiqueta, nombreAccesible, valor, opcio
         onChange={(evento) => onCambio(evento.target.value)}
       >
         <option value="">{vacio}</option>
-        {todas.map((o) => (
-          <option key={o.valor} value={o.valor} title={o.etiqueta}>
-            {o.etiqueta}
-          </option>
-        ))}
+        <OpcionesAgrupadas opciones={todas} />
       </select>
       {motivo ? (
         <span id={idMotivo} className="campo-ayuda">

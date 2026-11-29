@@ -6,6 +6,7 @@ import { DialogoConfirmacion } from "@/components/DialogoConfirmacion";
 import { oauthUtilizable } from "@/lib/estadoConexion";
 import { ErrorApi } from "@/lib/httpClient";
 import { mensajeDeError } from "@/lib/mensajesIntegracion";
+import { opcionesSprintAsignables } from "@/lib/sprints";
 import {
   ORDEN_CAMPOS_CONEXION,
   separarTipos,
@@ -21,6 +22,7 @@ import { type ConexionOauth } from "./ConectarJira";
 import { PanelOauthJira } from "./PanelOauthJira";
 import { ResultadoConexionJira, type ResultadoPrueba } from "./ResultadoConexionJira";
 import { SelectorMetodoConexion } from "./SelectorMetodoConexion";
+import { OpcionesAgrupadas } from "./SelectorAsignacion";
 
 interface Props {
   config: ConfiguracionJira;
@@ -245,7 +247,8 @@ export function FormularioConexionJira({
   const referenciar = (clave: ClaveCampoConexion) => (nodo: HTMLElement | null) => {
     referencias.current[clave] = nodo;
   };
-  const sprintsVisibles = sprints.data?.items ?? [];
+  // D225: el sprint de respaldo se elige entre el en curso y los próximos; el guardado se conserva aunque haya terminado.
+  const sprintsVisibles = opcionesSprintAsignables(sprints.data?.items, campos.sprintId);
 
   return (
     <>
@@ -378,11 +381,7 @@ export function FormularioConexionJira({
                   {(props) => (
                     <select {...props} ref={referenciar("sprint")} data-testid="campo-sprint" value={campos.sprintId} onChange={(e) => cambiar("sprintId", e.target.value)}>
                       <option value="">{campos.celulaId ? "Elige el sprint" : "Elige primero la célula"}</option>
-                      {sprintsVisibles.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.nombre}
-                        </option>
-                      ))}
+                      <OpcionesAgrupadas opciones={sprintsVisibles} />
                     </select>
                   )}
                 </CampoForm>

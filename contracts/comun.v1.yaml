@@ -648,6 +648,17 @@ components:
       properties:
         evidencia:
           $ref: '#/components/schemas/EntradaEvidencia'
+        clavesAdicionales:
+          type: array
+          description: |-
+            D226. Otros pasos que cubre el mismo documento o enlace; quedan todos `POR_APROBAR`
+            con esta evidencia, o ninguno. Solo pasos de documento (`PLAN_PRUEBAS`, `DASHBOARD`,
+            `CASOS_PRUEBA`, `EJECUCION`, `EVIDENCIAS`, `DEFECTOS`), y el de la ruta también debe
+            serlo. Sin repetir ni incluir el de la ruta. Vacío u omitido: solo el de la ruta.
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/ClaveEntregable'
     SolicitudDesmarca:
       type: object
       required: [motivo]

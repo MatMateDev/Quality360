@@ -40,16 +40,6 @@
   text-transform: uppercase;
 }
 
-.qe-dashboard__insignia {
-  padding: 10px 16px;
-  color: var(--q360-color-acento-hover);
-  background: var(--q360-color-superficie);
-  border: 1px solid var(--q360-color-acento-suave-borde);
-  border-radius: var(--q360-radio-pastilla);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 /* Indicadores principales */
 .qe-dashboard__metricas {
   display: grid;

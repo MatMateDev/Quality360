@@ -176,6 +176,16 @@ export const ETIQUETAS_TIPO_ACCION_QE: Record<TipoAccionQe, string> = {
 export const TIPOS_EVIDENCIA = ["application/pdf", "image/png", "image/jpeg"] as const;
 export const TAMANO_MAXIMO_EVIDENCIA = 10 * 1024 * 1024;
 
+/**
+ * D226: pasos del checklist que un mismo documento puede cubrir (los que arma el analista;
+ * quedan fuera las aprobaciones, el certificado y el cierre). Mismo orden que el checklist.
+ */
+export const CLAVES_DOCUMENTO = ["PLAN_PRUEBAS", "DASHBOARD", "CASOS_PRUEBA", "EJECUCION", "EVIDENCIAS", "DEFECTOS"] as const satisfies readonly ClaveEntregable[];
+
+export function esClaveDocumento(clave: ClaveEntregable): boolean {
+  return (CLAVES_DOCUMENTO as readonly ClaveEntregable[]).includes(clave);
+}
+
 export const ETIQUETAS_PRIORIDAD: Record<PrioridadHdu, string> = {
   BAJA: "Baja",
   MEDIA: "Media",

@@ -8,7 +8,7 @@ import type { Request } from 'express';
 
 import { ChecklistAplicacion } from '../../aplicacion/checklist.servicio.js';
 import type { ContextoSolicitud } from '../../infraestructura/organizacion.cliente.js';
-import { claveDeRuta, hduIdDeRuta, leerMarca, leerSubida, leerTexto } from '../validacion.js';
+import { claveDeRuta, hduIdDeRuta, leerClavesAdicionales, leerMarca, leerSubida, leerTexto } from '../validacion.js';
 
 /**
  * Las lecturas admiten los 4 roles (E7-B02): el Auditor lee y descarga. Toda escritura lista sus
@@ -66,7 +66,8 @@ export class ChecklistController {
     @IdentidadActual() identidad: Identidad,
     @Req() solicitud: Request,
   ) {
-    return this.checklist.marcar(hduIdDeRuta(hduId), claveDeRuta(clave), leerMarca(cuerpo), contexto(identidad, solicitud));
+    const principal = claveDeRuta(clave);
+    return this.checklist.marcar(hduIdDeRuta(hduId), principal, leerMarca(cuerpo), contexto(identidad, solicitud), leerClavesAdicionales(cuerpo, principal));
   }
 
   @Roles('ANALISTA_QA')

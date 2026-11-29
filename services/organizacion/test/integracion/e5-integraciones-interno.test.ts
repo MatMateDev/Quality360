@@ -10,6 +10,7 @@ import { after, before, describe, it } from 'node:test';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
+import { diaCalendario, sprintsPorGenerar } from '../../src/dominio/reglas/sprint.js';
 import { autorizacion, crearUsuarioDePrueba, limpiarBaseDeDatos, prisma, type UsuarioDePrueba } from '../ayudas.js';
 import { crearAppDePrueba } from '../ayudas-app.js';
 
@@ -454,8 +455,41 @@ describe('lecturas de E5 [D108, D120]', () => {
     assert.ok(todos.body.items.length >= 3);
     for (const sprint of todos.body.items) assert.match(sprint.celulaId, /^[0-9a-f-]{36}$/);
     const deC = await request(app.getHttpServer()).get(`/v1/catalogos/sprints?celulaId=${celulaC.id}`).set('authorization', autorizacion(qe1.token));
-    assert.deepEqual(deC.body.items.map((s: { nombre: string }) => s.nombre).sort(), ['E5 Sprint 1', 'E5 Sprint 2']);
+    const nombresDeC: string[] = deC.body.items.map((s: { nombre: string }) => s.nombre);
+    // D225: los sprints de C ya terminaron, así que el catálogo le completa el calendario del año (van después: orden por inicio).
+    const calendarioDeC = sprintsPorGenerar([celulaC], [{ nombre: 'E5 Sprint 1', fin: new Date('2026-10-14'), celulaId: celulaC.id }], diaCalendario(new Date())).map((s) => s.nombre);
+    assert.deepEqual(nombresDeC.slice(0, 2).sort(), ['E5 Sprint 1', 'E5 Sprint 2']);
+    assert.deepEqual(nombresDeC.slice(2), calendarioDeC);
+    for (const sprint of deC.body.items) assert.equal(sprint.celulaId, celulaC.id);
     const invalido = await request(app.getHttpServer()).get('/v1/catalogos/sprints?celulaId=no-es-uuid').set('authorization', autorizacion(qe1.token));
     assert.equal(invalido.status, 400);
+  });
+
+  it('D225: completa una sola vez el calendario de la célula sin sprints vigentes y deja intacta la que tiene uno', async () => {
+    const hoy = diaCalendario(new Date());
+    const conVigente = await prisma.celula.create({ data: { nombre: 'CEL-V D225' }, select: { id: true, nombre: true } });
+    const sinSprints = await prisma.celula.create({ data: { nombre: 'CEL-N D225' }, select: { id: true, nombre: true } });
+    await prisma.sprint.create({
+      data: { nombre: 'Sprint propio D225', inicio: hoy, fin: new Date(hoy.getTime() + 5 * 86_400_000), celulaId: conVigente.id },
+    });
+
+    const listar = () => request(app.getHttpServer()).get('/v1/catalogos/sprints').set('authorization', autorizacion(analista.token)).expect(200);
+    const primera = await listar();
+    const segunda = await listar();
+    assert.deepEqual(segunda.body, primera.body, 'la segunda consulta no crea nada nuevo');
+
+    const esperados = sprintsPorGenerar([sinSprints], [], hoy);
+    assert.ok(esperados.length > 0, 'siempre queda al menos el sprint en curso o el primero del año siguiente');
+    const deN = await prisma.sprint.findMany({ where: { celulaId: sinSprints.id }, orderBy: { inicio: 'asc' } });
+    assert.deepEqual(
+      deN.map((s) => s.nombre),
+      esperados.map((s) => s.nombre),
+    );
+    assert.match(deN[0]?.nombre ?? '', /^Sprint \d{4}\.\d{2} · CEL-N D225$/);
+    assert.equal(deN[0]?.inicio.getUTCDay(), 1, 'los sprints del calendario empiezan el lunes');
+    assert.equal((deN[0]!.fin.getTime() - deN[0]!.inicio.getTime()) / 86_400_000, 13, 'y duran dos semanas');
+    assert.equal(deN[0]?.fin.toISOString().slice(0, 10) >= hoy.toISOString().slice(0, 10), true, 'no se crean sprints ya terminados');
+    assert.notEqual(deN[0]?.estado, 'CERRADO');
+    assert.equal(await prisma.sprint.count({ where: { celulaId: conVigente.id } }), 1);
   });
 });

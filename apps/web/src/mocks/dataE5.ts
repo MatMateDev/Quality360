@@ -10,6 +10,7 @@ import type {
   Consulta,
   OrigenHdu,
 } from "@/types/dominio";
+import { hoyLocal, sumarDias } from "@/lib/sprints";
 import { ID, hdus } from "./data";
 
 /** Estado de cada fuente de E5, bloque por bloque, para forzar «error» e «indisponible» sin tocar el resto. */
@@ -121,11 +122,17 @@ export const MS_DIA = 86_400_000;
 export const celulaDeConfig = { id: ID.celClientes, nombre: "Clientes" };
 export const sprintDeConfig = { id: "c3000000-0000-4000-8000-0000000000e1", nombre: "E5 Sprint 1" };
 
-/** Sprints por célula (D120). Pagos conserva los del catálogo base; Clientes y Tarjetas tienen los de E5. */
+const hoy = hoyLocal();
+
+/**
+ * Sprints por célula (D120). Pagos conserva los del catálogo base; Clientes y Tarjetas tienen los de E5.
+ * D225: con fechas relativas a hoy (uno en curso y uno próximo), así siguen vigentes para asignar y
+ * esas células no reciben el calendario del año.
+ */
 export const sprintsE5 = [
-  { id: sprintDeConfig.id, nombre: "E5 Sprint 1", inicio: "2026-10-05", fin: "2026-10-18", celulaId: ID.celClientes },
-  { id: "c3000000-0000-4000-8000-0000000000e2", nombre: "E5 Sprint 2", inicio: "2026-10-19", fin: "2026-11-01", celulaId: ID.celClientes },
-  { id: "c3000000-0000-4000-8000-0000000000e3", nombre: "E5 Tarjetas 1", inicio: "2026-10-05", fin: "2026-10-18", celulaId: ID.celTarjetas },
+  { id: sprintDeConfig.id, nombre: "E5 Sprint 1", inicio: sumarDias(hoy, -6), fin: sumarDias(hoy, 7), celulaId: ID.celClientes },
+  { id: "c3000000-0000-4000-8000-0000000000e2", nombre: "E5 Sprint 2", inicio: sumarDias(hoy, 8), fin: sumarDias(hoy, 21), celulaId: ID.celClientes },
+  { id: "c3000000-0000-4000-8000-0000000000e3", nombre: "E5 Tarjetas 1", inicio: sumarDias(hoy, -6), fin: sumarDias(hoy, 7), celulaId: ID.celTarjetas },
 ];
 
 export const celulaDeSprintBase: Record<string, string> = { [ID.sprint18]: ID.celPagos, [ID.sprint19]: ID.celPagos };

@@ -626,7 +626,10 @@ tbody tr:hover {
   margin-bottom: 20px;
 }
 
+/* D225: min-width 0 deja que la tarjeta se angoste en la rejilla; overflow-wrap parte el
+   correo (sin espacios) dentro de la tarjeta en vez de que se salga. */
 .resumen-detalle article {
+  min-width: 0;
   padding: 17px;
   background-color: var(--q360-color-superficie-sutil);
   border: 1px solid var(--q360-color-borde);
@@ -642,6 +645,7 @@ tbody tr:hover {
 
 .resumen-detalle strong {
   color: var(--q360-color-texto);
+  overflow-wrap: anywhere;
 }
 
 .historial-lista {
@@ -852,6 +856,46 @@ tbody tr:hover {
 
 .entregable-acciones:empty {
   display: none;
+}
+
+/* D226: pasos que trae un mismo documento, en la ventana «Marcar». */
+.pasos-documento {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.pasos-documento__lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pasos-documento__lista label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--q360-color-texto);
+  cursor: pointer;
+}
+
+.pasos-documento__lista .pasos-documento__fijo {
+  color: var(--q360-color-texto-secundario);
+  cursor: default;
+}
+
+.campo .pasos-documento__lista input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--q360-color-acento);
 }
 
 .badge-entregable-pendiente {

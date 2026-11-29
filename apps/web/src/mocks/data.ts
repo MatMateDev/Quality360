@@ -2,6 +2,7 @@
 // (VITE_USAR_MOCKS=true). Cubre los tres roles y los estados de bloque
 // compuesto (ok / indisponible) exigidos por Ola 1a.
 import type { EstadoHdu, Rol } from "@/types/dominio";
+import { calendarioVigente, nombreDeCalendario } from "./calendarioSprints";
 
 export interface UsuarioMock {
   id: string;
@@ -182,6 +183,13 @@ export const celulas: CelulaMock[] = [
 export const sprints: SprintMock[] = [
   { id: ID.sprint18, nombre: "Sprint 2026-18", inicio: "2026-08-31", fin: "2026-09-13" },
   { id: ID.sprint19, nombre: "Sprint 2026-19", inicio: "2026-09-14", fin: "2026-09-27" },
+  // D225: los sprints de Pagos ya terminaron, así que el catálogo le completó el calendario del año (célula Pagos, ver dataE5).
+  ...calendarioVigente().map((sprint) => ({
+    id: `c4000000-0000-4000-8000-0000000001${String(sprint.numero).padStart(2, "0")}`,
+    nombre: nombreDeCalendario(sprint, "Pagos"),
+    inicio: sprint.inicio,
+    fin: sprint.fin,
+  })),
 ];
 
 // QA1 y QA3 supervisados vigentes por QE1. QA3 tuvo antes a QE2 (historial con motivo).

@@ -57,6 +57,12 @@ export class CatalogoPrismaRepositorio implements CatalogoRepositorio {
     return { creado: true, celula };
   }
 
+  async crearSprints(datos: readonly { nombre: string; inicio: Date; fin: Date; estado: EstadoSprint; celulaId: string }[]): Promise<number> {
+    if (datos.length === 0) return 0;
+    const { count } = await this.prisma.sprint.createMany({ data: [...datos], skipDuplicates: true });
+    return count;
+  }
+
   async crearSprintSiNoExiste(datos: {
     nombre: string;
     inicio: Date;
