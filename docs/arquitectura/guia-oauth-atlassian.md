@@ -80,6 +80,7 @@ Si revocas en Atlassian sin desconectar en Quality360, la siguiente renovación 
 | Atlassian muestra un error de `redirect_uri` o de callback | La Callback URL de la consola y `JIRA_OAUTH_REDIRECT_URI` no son idénticas | Cópiala de nuevo en los dos lados (pasos 1.4 y 2) |
 | «Atlassian no aceptó la autorización» | Client ID o secreto mal copiados, o un secreto nuevo que no se cargó en Vercel | Vuelve a copiar ambos en Vercel y haz Redeploy |
 | «Faltan permisos en Atlassian» | La app no tiene los dos permisos de Jira, o no se aceptaron todos | Revisa el paso 1.3 y vuelve a conectar aceptando todo |
+| Atlassian muestra «Something went wrong» y, en «Information for the owner of Quality360», «…add the following scopes to the Jira API: read:jira-work» | En el paso 1.3 se marcó otro permiso (por ejemplo «Create and manage issues», `write:jira-work`) en vez de «View Jira issue data» | En **Permissions → Jira API → Configure → Classic scopes → Edit Scopes** deja marcados solo `read:jira-work` y `read:jira-user` y guarda. No hace falta tocar Vercel ni hacer Redeploy. Visto en E5-MAN-02 (2026-12-03) |
 | «Tu cuenta de Atlassian no tiene acceso a ningún sitio de Jira» | La cuenta no tiene Jira Cloud | Conecta con otra cuenta |
 | Otra persona no puede autorizar la app | La app es privada | Paso 1.6 |
 | «Reconexión necesaria» | Pasaron 90 días sin usar la conexión, cambió la contraseña de Atlassian o se revocó la app | Pulsa «Reconectar» y acepta de nuevo |
