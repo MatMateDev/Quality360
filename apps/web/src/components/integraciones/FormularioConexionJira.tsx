@@ -39,6 +39,8 @@ interface Props {
   /** Resultado de la última prueba (compartido con «Probar conexión» de la tarjeta: se muestra uno solo). */
   resultado: ResultadoPrueba | null;
   onResultado: (resultado: ResultadoPrueba | null) => void;
+  /** «Probar y guardar» funcionó y quedó guardado: el aviso `aviso-oauth-conectado` de la página ya se cumplió (DEF-E5O-03). */
+  onGuardada: () => void;
 }
 
 const TIPOS_POR_DEFECTO = "Story, Historia";
@@ -59,6 +61,7 @@ export function FormularioConexionJira({
   conexion,
   resultado,
   onResultado,
+  onGuardada,
 }: Props) {
   const [campos, setCampos] = useState<CamposConexion>({
     // Con OAuth, `sitio` es el del sitio OAuth y `correo` es nulo: el sitio solo se rellena para el API token.
@@ -193,6 +196,7 @@ export function FormularioConexionJira({
         if (esOauth && config.metodo === "API_TOKEN") texto = `Conexión exitosa con Jira como ${usuario}. Ahora Quality360 usa esta conexión en lugar del API token.`;
         else if (cambiaAApiToken) texto = `${texto} Se borraron las credenciales de la conexión con Jira (OAuth).`;
         onResultado({ tipo: "ok", texto });
+        onGuardada();
       } else if (respuesta.prueba.error) {
         onResultado({ tipo: "error", error: respuesta.prueba.error, metodo: opcion, pie: "No se guardó nada: se conserva la configuración anterior." });
       } else {
