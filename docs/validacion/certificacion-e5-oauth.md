@@ -215,30 +215,6 @@ Código certificado: `059a8f8` (DEF-E5O-01 en `4e4ce2f`, DEF-E5O-02 en `348b877`
 
 Igual que en la ronda 1, salvo E5-MAN-02 (ahora hecha hasta el paso 5; ver «E5-MAN-02 en producción»): Organización caída al renovar y el no seguimiento de redirecciones de punta a punta.
 
-## Ajustes posteriores · DEF-E5O-03 (2026-12-03)
-
-Defecto visto en producción (E5-MAN-02): tras «Probar y guardar» con éxito o tras «Desconectar», el aviso `aviso-oauth-conectado` («Pulsa «Probar y guardar» para confirmar») seguía visible y contradecía al éxito. Arreglo del commit 73d5591 (`onGuardada` / `onDesconectada`; «Probar sin guardar» y un guardado fallido no lo quitan).
-
-**Verificado (stack aislado construido desde esta rama, base `q360_qa_e5o`, un solo worker, sin reintentos, sin otra corrida concurrente):**
-
-| Verificación | Resultado |
-| --- | --- |
-| Vitest completo del portal (`apps/web`, sin `.env.local`) | 506 de 506 (39 archivos), incluidas las 3 pruebas nuevas de `e5RetornoOauth.test.tsx` |
-| `e5-f08-oauth.spec.ts` | 24 de 24: T01 a T20c, incluidas T13 (aviso con `count 0` tras «Probar y guardar» y foco fuera de `<body>`), T15, T16, T17 (desconexión) y T11 |
-| `e5-a11y-oauth.spec.ts` | 4 de 4 (T01 a T04) |
-| `e5-f01-conexion.spec.ts` (usa el mismo formulario) | 13 de 13 (T01 a T10, T09 por 3 roles y T09 API) |
-| Total E2E de la corrida final | 41 de 41 de `e5-e2e` (más 9 de preparación de sesiones), 0 fallos, 0 intermitentes |
-
-**Ajuste de pruebas por D225 (no es el arreglo):** el PR #21 cambió las opciones de sprint del formulario de conexión (rango de fechas en la etiqueta; solo sprint en curso y próximos), de modo que `selectOption({ label: "E5 Sprint 1" })` ya no encontraba la opción (T13, T15, T16 y F01-T07). `elegirDestino` y T07 ahora toman la opción por `hasText` (se conserva el `toHaveCount(1)`) y seleccionan por su `value`. La afirmación no se debilita.
-
-**T11:** `pilaSinOauth` levanta una instancia extra de Integraciones (:3108) con `node --env-file=.env` dentro de `services/integraciones`; en un checkout limpio ese `.env` no existe y la prueba falla por entorno (no por producto). Con ese `.env` (ignorado por git, hecho desde la configuración del stack aislado) pasa. Limitación del entorno, no defecto.
-
-**Nota de la corrida:** dos corridas de Playwright a la vez sobre el mismo stack (comparten los simulados :4010/:4011 y la base) se pisan y producen fallos falsos (`ECONNREFUSED :4011`, chips «sin-conectar»). La corrida válida es la que se ejecutó sola.
-
-**Seguimiento fuera de alcance:** otras specs de E5 que seleccionen sprint por etiqueta exacta pueden estar rotas por D225 (no se ejecutaron aquí); `e5-f05-asignacion` solo comprueba ausencias.
-
-**Dictamen: CERTIFICADO** para DEF-E5O-03. Sin defectos de producto abiertos.
-
 ## Ronda 3
 
 Código certificado: `73d5591` (arreglo del portal de DEF-E5O-03 y 3 pruebas Vitest) y `3f0c318` (solo documentos); rama `fix/e5-oauth-aviso-conectado`, sobre `c1b07ab`. El diff `c1b07ab..3f0c318` toca 3 componentes del portal, `e5RetornoOauth.test.tsx`, la guía OAuth y decisiones-mvp; nada de servicios, gateway ni contratos.
@@ -264,9 +240,9 @@ Código certificado: `73d5591` (arreglo del portal de DEF-E5O-03 y 3 pruebas Vit
 
 Cada spec se corrió completo, con 9 pruebas de preparación de sesión aparte que también pasan. **No se ejecutó** la comprobación inversa (T13 contra el portal sin el arreglo): no se toca código del producto; la del orquestador sobre Vitest (fallan sin el arreglo las pruebas de guardar y desconectar) no se repitió aquí.
 
-**Cambios en las pruebas (solo `tests/**`).** (1) T13 suma las afirmaciones del aviso y del foco. (2) Los specs E5-F08 y E5-F01 elegían el sprint con `selectOption({ label: "E5 Sprint 1" })`; desde D225 la etiqueta de la opción trae el rango de fechas y esa selección ya no encuentra la opción (T13, T15, T16, F01-T07 y los demás que usan `elegirDestino`). Ahora `elegirSprint` busca la opción por `hasText` y selecciona por su `value`; no debilita ninguna afirmación. No es un defecto del producto.
+**Cambios en las pruebas (solo `tests/**`).** (1) T13 suma las afirmaciones del aviso y del foco. (2) Los specs E5-F08 y E5-F01 elegían el sprint con `selectOption({ label: "E5 Sprint 1" })`; desde D225 la etiqueta de la opción trae el rango de fechas y esa selección ya no encuentra la opción (T13, T15, T16, F01-T07 y los demás que usan `elegirDestino`). Ahora `elegirSprint` busca la opción por `hasText` y selecciona por su `value`; no debilita ninguna afirmación. No es un defecto del producto. **Seguimiento fuera de alcance:** otros specs de E5 que elijan el sprint por la etiqueta exacta pueden estar rotos por D225; no se corrieron aquí (`e5-f05-asignacion` solo comprueba ausencias).
 
-**Intentos descartados por interferencia.** Dos veces otra corrida de Playwright se ejecutó a la vez sobre este mismo stack y los simulados compartidos (:4010 y :4011, con estado global): produjo fallos falsos en T06, T09, T14, B08 T16, T18 y T20 y chips «sin-conectar» o «reconexion-necesaria» inesperados. No se cuentan; las cifras de arriba son de la corrida que se ejecutó sola, con la base limpia. Regla de la prueba: una sola corrida de E5 OAuth a la vez por stack.
+**Intentos descartados por interferencia.** Dos veces otra corrida de Playwright se ejecutó a la vez sobre este mismo stack y los simulados compartidos (:4010 y :4011, con estado global): produjo fallos falsos en T06, T09, T14, B08 T16, T18 y T20 y chips «sin-conectar» o «reconexion-necesaria» inesperados. No se cuentan; las cifras de arriba son de la corrida que se ejecutó sola, con la base limpia. La otra corrida era una verificación paralela de este mismo arreglo sobre la misma rama, que también terminó en verde cuando corrió sola: Vitest 506 de 506, `e5-f08-oauth` 24 de 24, `e5-a11y-oauth` 4 de 4 y `e5-f01-conexion` 13 de 13. Regla de la prueba: una sola corrida de E5 OAuth a la vez por stack.
 
 **Limpieza.** Se detuvieron los servicios, el gateway y el portal propios, y se borraron las bases `q360_qa_e5o` y `q360_qa_e5o_u`.
 
