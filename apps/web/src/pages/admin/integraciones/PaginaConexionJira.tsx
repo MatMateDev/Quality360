@@ -61,6 +61,12 @@ export function PaginaConexionJira() {
     setElegida("OAUTH");
   }
 
+  // El aviso pide «Probar y guardar» (o elegir el proyecto): se quita cuando eso ya pasó o cuando la conexión OAuth se borró,
+  // para no contradecir al mensaje de éxito ni a la tarjeta (DEF-E5O-03). «Probar sin guardar» no lo quita: el paso sigue pendiente.
+  function quitarAvisoConectado() {
+    setAvisoConectado(null);
+  }
+
   function ofrecerOauth() {
     setElegida("OAUTH");
     setTimeout(() => selector.current?.querySelector<HTMLElement>("[data-testid=opcion-oauth]")?.focus(), 0);
@@ -92,6 +98,7 @@ export function PaginaConexionJira() {
               onResultado={setResultado}
               onConectada={alConectada}
               onOfrecerOauth={ofrecerOauth}
+              onDesconectada={quitarAvisoConectado}
             />
 
             {deshabilitada ? (
@@ -117,6 +124,7 @@ export function PaginaConexionJira() {
                 conexion={conexion}
                 resultado={resultado}
                 onResultado={setResultado}
+                onGuardada={quitarAvisoConectado}
               />
             </div>
             <ListaEventosConfiguracion />

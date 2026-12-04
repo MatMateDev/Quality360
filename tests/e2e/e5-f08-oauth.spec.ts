@@ -56,11 +56,17 @@ async function almacenamiento(page: Page): Promise<string> {
   return page.evaluate(() => JSON.stringify({ l: { ...localStorage }, s: { ...sessionStorage } }));
 }
 
+/** Desde D225 la etiqueta de la opción lleva más texto que el nombre del sprint (fechas): se elige por la opción que lo contiene. */
+async function elegirSprint(page: Page, nombre: string) {
+  const valor = await page.getByTestId("campo-sprint").locator("option", { hasText: nombre }).first().getAttribute("value");
+  await page.getByTestId("campo-sprint").selectOption(valor ?? "");
+}
+
 async function elegirDestino(page: Page) {
   await page.getByTestId("campo-celula").selectOption({ label: "CEL-C" });
   await page.getByTestId("campo-qe").selectOption({ label: "QE2 Quality Engineer" });
   await expect(page.getByTestId("campo-sprint").locator("option", { hasText: "E5 Sprint 1" })).toHaveCount(1);
-  await page.getByTestId("campo-sprint").selectOption({ label: "E5 Sprint 1" });
+  await elegirSprint(page, "E5 Sprint 1");
 }
 
 async function conectarPorUI(page: Page) {
@@ -290,7 +296,11 @@ test.describe("E5-F08 · Conectar con Jira", () => {
       await elegirDestino(page);
       await page.getByTestId("boton-probar-guardar").click();
       await expect(page.getByTestId("mensaje-conexion-ok")).toContainText("Conexión exitosa con Jira como Admin Jira Falso");
+      // DEF-E5O-03: el aviso de retorno («Pulsa «Probar y guardar» para confirmar») ya se cumplió y no puede convivir con el éxito; el foco no cae en <body>.
+      await expect(page.getByTestId("aviso-oauth-conectado")).toHaveCount(0);
+      expect(await page.evaluate(() => document.activeElement?.tagName), "el foco no queda en <body>").not.toBe("BODY");
       await expect(page.getByTestId("chip-conexion")).toHaveAttribute("data-estado", "conectado-oauth");
+      await expect(page.getByTestId("aviso-oauth-conectado")).toHaveCount(0);
       await expect(page.getByTestId("campo-token")).toHaveCount(0);
       expect((await sql("SELECT metodo, correo, token_cifrado FROM integraciones.configuracion_jira"))[0]).toMatchObject({ metodo: "OAUTH", correo: null, token_cifrado: null });
     });

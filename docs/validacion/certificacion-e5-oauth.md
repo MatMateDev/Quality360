@@ -2,6 +2,8 @@
 
 Dueño: `q360-qa`. Cambio certificado: «E5 · Conexión con Jira por OAuth 2.0 (3LO)» (`docs/backlog/e5-oauth-jira.md`, D209–D218, ADR 0019, plan `docs/arquitectura/e5-oauth-plan-construccion.md`), sobre el commit integrado `aac1cd7` (integraciones JO1–JO8 `79e5cfb`, gateway GO1 `bb984ba`, portal FO1–FO7 `64b3ba6`, infra IN1 `a222ab3` y el Atlassian simulado `cbef860`). Ronda 1 de 3.
 
+> **Ronda 3 (DEF-E5O-03, sobre `3f0c318`): CERTIFICADA; E5-MAN-02 hecho en producción hasta el paso 5. Ver «Ronda 3» y «E5-MAN-02 en producción».**
+>
 > **Ronda 2 (sobre `5a059f8`, que contiene `059a8f8`): los 2 defectos están cerrados y las 2 HDU nuevas pasan a CERTIFICADA. Dictamen: CERTIFICADA. Ver «Ronda 2» al final.** Lo que sigue es la ronda 1.
 
 ## Dictamen (ronda 1)
@@ -147,6 +149,7 @@ Archivos: `tests/api/e5-b08-oauth.spec.ts`, `tests/e2e/e5-f08-oauth.spec.ts`, `t
 | --- | --- | --- | --- |
 | DEF-E5O-01 | `q360-integraciones` | Baja | `oauth.descifrable` es `true` con la conexión en `RECONEXION_NECESARIA`; el contrato (`comun.v1.yaml`, `ConexionOauthJira.descifrable`) dice que es `false` «siempre en `RECONEXION_NECESARIA` (no hay tokens)». **Reproducción:** `npx playwright test --project=e5-api e5-b08-oauth -g T18` (o: conectar, `RENOVACION_INVALID_GRANT` en el Atlassian simulado, forzar el vencimiento del acceso, `POST configuracion/probar {metodo: OAUTH}` y luego `GET configuracion`). **Esperado:** `oauth: {estado: "RECONEXION_NECESARIA", descifrable: false}`. **Obtenido:** `descifrable: true`. **Dónde:** `services/integraciones/src/aplicacion/credenciales-jira.ts:171` (`descifrable()`: sin tokens nada falla y devuelve `true`; el comentario de la línea 167 dice lo contrario del contrato). Si el equipo prefiere `true`, hay que cambiar el contrato y la prueba; no hay efecto en el portal, que decide la tarjeta por `estado` |
 | DEF-E5O-02 | `q360-frontend` | Baja | El texto de `JIRA_PROYECTO_NO_ENCONTRADO` (y el de `JIRA_SIN_PERMISO`) usa el método **guardado**, no el que se está probando. Con una conexión OAuth hecha pero sin configuración guardada (`metodo: null`) y la pestaña en OAuth, «Probar y guardar» muestra «No encontramos el proyecto en Jira.» (API token) en vez de «No encontramos el proyecto. Revisa la clave; también puede ser que la cuenta de Jira conectada no tenga permiso para verlo.» (diseño §9.3, E5-F08#10). **Reproducción:** `npx playwright test --project=e5-e2e e5-f08-oauth -g T16` (conectar por OAuth, `SIN_PERMISO_PROYECTO` en el simulado, clave QTY, destino, «Probar y guardar»). **Esperado:** texto de OAuth. **Obtenido:** texto del API token, con `data-codigo="JIRA_PROYECTO_NO_ENCONTRADO"`. **Dónde:** `apps/web/src/components/integraciones/ErrorIntegracion.tsx:50` (`useMetodoJiraActivo()`) y `apps/web/src/lib/mensajesIntegracion.ts:166`; el formulario sabe el método que mandó (`esOauth` en `FormularioConexionJira.tsx:179`). No se guarda nada y la conexión queda intacta |
+| DEF-E5O-03 | `q360-frontend` | Baja | El aviso `aviso-oauth-conectado` («Conectado con Jira (OAuth) como … Pulsa «Probar y guardar» para confirmar.») seguía visible después de un «Probar y guardar» exitoso y después de «Desconectar», contradiciendo al mensaje de éxito y a la tarjeta. **Encontrado en E5-MAN-02, en producción (2026-12-03)**, no por la suite automática. **Dónde:** `PaginaConexionJira.tsx` (el aviso vive en la página). **Corrección:** la hizo el orquestador en el portal (`73d5591`): `FormularioConexionJira` llama a `onGuardada`, `TarjetaEstadoConexion` a `onDesconectada`, y la página quita el aviso; «Probar sin guardar» y un guardado fallido no lo quitan. **Cerrado en la ronda 3** (pasan las 3 pruebas Vitest nuevas y E5-F08 T13) |
 
 Observaciones (no son defectos de producto):
 
@@ -166,7 +169,7 @@ Observaciones (no son defectos de producto):
 
 ## Escenarios que quedan sin cubrir
 
-- **E5-MAN-02:** la prueba real contra Atlassian (`jseguelh.atlassian.net`, la renovación pasada la hora y la revocación) es manual y del usuario, después del despliegue. Ninguna prueba automática depende de Atlassian.
+- **E5-MAN-02:** hecha en producción el 2026-12-03 hasta el paso 5 (ver «E5-MAN-02 en producción»). **Quedan pendientes** el paso 6 (consultar de nuevo pasada más de 1 h, para ver la renovación del acceso con Atlassian real) y la revocación de la app desde la cuenta de Atlassian. Ninguna prueba automática depende de Atlassian.
 - No se ejecutó la renovación con Organización caída (desvío 7) ni la ausencia de seguimiento de redirecciones de punta a punta (solo en pruebas de unidad).
 - E1-F13 / E1-B13: ver «Entorno».
 
@@ -210,4 +213,54 @@ Código certificado: `059a8f8` (DEF-E5O-01 en `4e4ce2f`, DEF-E5O-02 en `348b877`
 
 ### Sin cubrir
 
-Igual que en la ronda 1: E5-MAN-02 (manual, contra Atlassian real), Organización caída al renovar y el no seguimiento de redirecciones de punta a punta.
+Igual que en la ronda 1, salvo E5-MAN-02 (ahora hecha hasta el paso 5; ver «E5-MAN-02 en producción»): Organización caída al renovar y el no seguimiento de redirecciones de punta a punta.
+
+## Ronda 3
+
+Código certificado: `73d5591` (arreglo del portal de DEF-E5O-03 y 3 pruebas Vitest) y `3f0c318` (solo documentos); rama `fix/e5-oauth-aviso-conectado`, sobre `c1b07ab`. El diff `c1b07ab..3f0c318` toca 3 componentes del portal, `e5RetornoOauth.test.tsx`, la guía OAuth y decisiones-mvp; nada de servicios, gateway ni contratos.
+
+**Dictamen: CERTIFICADA.** DEF-E5O-03 queda cerrado; E5-B08 (14 escenarios), E5-F08 (13) y las HDU de la ronda 2 siguen CERTIFICADAS. Defectos abiertos: 0.
+
+**Revisión del diff.** Es mínimo y correcto: `onGuardada` se llama solo en la rama de guardado exitoso (después de `onResultado` de éxito) y `onDesconectada` solo cuando se borró la conexión; `quitarAvisoConectado` solo hace `setAvisoConectado(null)`. «Probar sin guardar» y el guardado fallido no pasan por ahí (lo afirma la prueba 2 de Vitest). Accesibilidad: el aviso es `role="status"` y nunca tiene el foco salvo que el usuario esté en «Cerrar aviso»; en los dos casos nuevos el foco está en «Probar y guardar» o en el diálogo de desconexión (que ya devuelve el foco, E5-F08 T18), así que no cae en `<body>`. T13 lo afirma con `document.activeElement`.
+
+**Entorno.** Supabase local, Organización, Certificaciones, Impedimentos, Integraciones, gateway y portal (Vite) construidos desde esta rama, en puertos propios (gateway 3200, servicios 3201 a 3204, portal 5273), base propia `q360_qa_e5o` con las migraciones aplicadas y las semillas `seed`, `seed:e7`, `seed:e4` y `seed:e5`, `connection_limit=1`, límites de tasa del gateway alzados, Atlassian simulado (:4011) y Jira falso (:4010) del `globalSetup`. Las variables van por entorno (`ATLASSIAN_FALSO_*`, `LOGS_E5_DIR`, `PUERTO_ALT_*`); para T11 y T21 hizo falta dejar copias temporales de `.env` en `services/integraciones`, `apps/gateway` y `apps/web` (los helpers levantan instancias extra con `--env-file=.env`), que se borraron al terminar, y los registros de los servicios en `tests/logs-e5` para T26 (también borrados).
+
+### Cifras de la ronda 3
+
+| Corrida | Resultado |
+| --- | --- |
+| `gen:types`, `tsc --noEmit` del portal | sin errores |
+| `npm run lint` del portal | 0 errores; solo advertencias de reglas de React que ya existían (el diff no toca esas líneas) |
+| Vitest del portal | 39 archivos, 506 de 506 (incluye las 3 pruebas nuevas) |
+| `e5-f08-oauth` (proyecto `e5-e2e`) | 24 de 24 (T13 con `aviso-oauth-conectado` en count 0 y foco fuera de `<body>`). En la corrida limpia final T03 falló una vez y pasó en el reintento (`estado-invalido` en vez de `consentimiento-rechazado`); repetida 4 veces con T07, T13 y T17: 16 de 16 sin reintentos. T03 no tiene relación con el arreglo |
+| `e5-b08-oauth` (proyecto `e5-api`) | 27 de 27 |
+| `e5-f01-conexion` (mismo formulario) | 13 de 13 |
+| `e5-a11y-oauth` | 4 de 4 |
+| T17 (desconexión) | pasa; entra directo por la API, no por el aviso de retorno, así que no lleva la afirmación del aviso (la cubre la prueba 3 de Vitest) |
+
+Cada spec se corrió completo, con 9 pruebas de preparación de sesión aparte que también pasan. **No se ejecutó** la comprobación inversa (T13 contra el portal sin el arreglo): no se toca código del producto; la del orquestador sobre Vitest (fallan sin el arreglo las pruebas de guardar y desconectar) no se repitió aquí.
+
+**Cambios en las pruebas (solo `tests/**`).** (1) T13 suma las afirmaciones del aviso y del foco. (2) Los specs E5-F08 y E5-F01 elegían el sprint con `selectOption({ label: "E5 Sprint 1" })`; desde D225 la etiqueta de la opción trae el rango de fechas y esa selección ya no encuentra la opción (T13, T15, T16, F01-T07 y los demás que usan `elegirDestino`). Ahora `elegirSprint` busca la opción por `hasText` y selecciona por su `value`; no debilita ninguna afirmación. No es un defecto del producto. **Seguimiento fuera de alcance:** otros specs de E5 que elijan el sprint por la etiqueta exacta pueden estar rotos por D225; no se corrieron aquí (`e5-f05-asignacion` solo comprueba ausencias).
+
+**Intentos descartados por interferencia.** Dos veces otra corrida de Playwright se ejecutó a la vez sobre este mismo stack y los simulados compartidos (:4010 y :4011, con estado global): produjo fallos falsos en T06, T09, T14, B08 T16, T18 y T20 y chips «sin-conectar» o «reconexion-necesaria» inesperados. No se cuentan; las cifras de arriba son de la corrida que se ejecutó sola, con la base limpia. La otra corrida era una verificación paralela de este mismo arreglo sobre la misma rama, que también terminó en verde cuando corrió sola: Vitest 506 de 506, `e5-f08-oauth` 24 de 24, `e5-a11y-oauth` 4 de 4 y `e5-f01-conexion` 13 de 13. Regla de la prueba: una sola corrida de E5 OAuth a la vez por stack.
+
+**Limpieza.** Se detuvieron los servicios, el gateway y el portal propios, y se borraron las bases `q360_qa_e5o` y `q360_qa_e5o_u`.
+
+## E5-MAN-02 en producción (2026-12-03)
+
+Prueba manual contra Atlassian real. La hizo el orquestador en el navegador del usuario, con su autorización; `q360-qa` no tuvo acceso a producción y registra aquí lo observado. Portal https://quality360-one.vercel.app, Administrador Patricia Rojas Fajardo, sitio `jseguelh.atlassian.net`, cuenta de Atlassian `mat.araos`, entre las 20:10 y las 20:14 (hora de Chile).
+
+| Paso | Observado | Resultado |
+| --- | --- | --- |
+| 1. Habilitar | Con `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET` y `JIRA_OAUTH_REDIRECT_URI` cargadas en `quality360-integraciones` y un Redeploy, «Conectar con Jira» quedó con `data-estado="disponible"` y sin el aviso «La conexión automática aún no está habilitada en el servidor» | Pasa |
+| Primer intento | Atlassian mostró «Something went wrong». En «Information for the owner of Quality360»: «This app has requested Jira API scopes that have not been added to the app… add the following scopes to the Jira API: read:jira-work». Causa: la consola tenía `read:jira-user` y `write:jira-work` en lugar de `read:jira-work`. Se corrigió en la consola (quedaron solo `read:jira-work` y `read:jira-user`) | Error de configuración, no del producto; la guía §6 ahora lo explica |
+| 2. Conectar | Consentimiento «View jira-user, jira-work»; de los 3 sitios de la cuenta se eligió `jseguelh.atlassian.net`; Accept; «Conectado con Jira (OAuth) como mat.araos en jseguelh.»; tarjeta «Lista, sin activar» con permisos concedidos `offline_access`, `read:jira-user` y `read:jira-work`; evento «conectó con Jira (OAuth) como mat.araos en jseguelh» | Pasa |
+| 3. Probar sin guardar | Formulario en OAuth, proyecto HDU, tipos «Story, Historia»: «Conexión exitosa con Jira como mat.araos. No se guardaron cambios.» | Pasa |
+| 4. Probar y guardar | «Conexión exitosa con Jira como mat.araos. Ahora Quality360 usa esta conexión en lugar del API token.»; chip «Conectado con Jira (OAuth) como mat.araos en jseguelh», «Método: Jira (OAuth)»; el API token guardado se borró. **Aquí se vio DEF-E5O-03** (el aviso de retorno seguía pidiendo «Probar y guardar») | Pasa con el defecto, ya corregido (ronda 3) |
+| 5. Sincronizar | «Consultar Jira»: Exitosa en 1,0 s; leídas 12, nuevas 5, cambiaron 0, sin cambios 7, con error 0, con advertencias 2. La consulta quedó abierta, sin confirmar | Pasa |
+| 6. Renovación pasada más de 1 h | Consultar de nuevo para ver la renovación del acceso | **Pendiente** |
+| Revocación | Revocar la app desde la cuenta de Atlassian y ver que la conexión pide reconexión | **Pendiente** |
+
+**Respuesta a la pregunta abierta 3 de `decisiones-mvp`.** Con solo los scopes clásicos (`read:jira-work`, `read:jira-user`, `offline_access`) funcionaron `/myself` y `/project` (la prueba) y `/field` y `/search/jql` (la consulta). No hacen falta scopes granulares.
+
+**Qué certifica y qué no.** Confirma contra Atlassian real el flujo de consentimiento, la elección del sitio, la prueba, el guardado, la consulta y que el secreto y los tokens no se muestran. No certifica la renovación del acceso con Atlassian real (paso 6) ni la revocación: siguen pendientes y las cubre solo el Atlassian simulado (E5-B08 T14 a T18).

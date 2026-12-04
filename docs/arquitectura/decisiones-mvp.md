@@ -859,7 +859,7 @@ Con el API token activo, la conexión OAuth se muestra en su propia tarjeta con 
 
 1. Reconectar con varios sitios deja la conexión `PENDIENTE_SITIO` y, mientras tanto, no se puede consultar con OAuth. ¿Conviene conservar la conexión anterior hasta que se elija el sitio? Hoy no se conserva, para tener una sola fila.
 2. Una renovación programada evitaría la «Reconexión necesaria» tras 90 días sin uso, pero D96 prohíbe las tareas programadas. Queda como mejora futura.
-3. E5-MAN-02 debe confirmar con Atlassian real que los scopes clásicos bastan para los cuatro endpoints. Si no bastan, se pasa a scopes granulares y se actualizan la constante, el contrato y la guía.
+3. E5-MAN-02 debe confirmar con Atlassian real que los scopes clásicos bastan para los cuatro endpoints. Si no bastan, se pasa a scopes granulares y se actualizan la constante, el contrato y la guía. **Respondida el 2026-12-03:** en producción, con solo `read:jira-work`, `read:jira-user` y `offline_access`, funcionaron los cuatro: la prueba de conexión (`/myself` y `/project`) y la consulta (`/field` y `/search/jql`). Se quedan los scopes clásicos; detalle en `docs/validacion/certificacion-e5-oauth.md`.
 4. ¿Se auditan los intentos fallidos de conexión (consentimiento rechazado, canje fallido)? Hoy no se registran.
 5. ¿«Probar conexión» debe validar solo la credencial, sin el proyecto guardado, como pedía el diseño §3.3? Hoy valida ambos, para que «probar» tenga un solo significado.
 6. El aviso de sitio distinto del configurado (diseño §12.7) queda como mejora futura.

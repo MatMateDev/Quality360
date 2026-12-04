@@ -39,11 +39,17 @@ async function llenarFormulario(page: Page, sobre: { sitio?: string; correo?: st
   if (sobre.tipos) await page.getByTestId("campo-tipos").fill(sobre.tipos);
 }
 
+/** Desde D225 la etiqueta de la opción lleva más texto que el nombre del sprint (fechas): se elige por la opción que lo contiene. */
+async function elegirSprint(page: Page, nombre: string) {
+  const valor = await page.getByTestId("campo-sprint").locator("option", { hasText: nombre }).first().getAttribute("value");
+  await page.getByTestId("campo-sprint").selectOption(valor ?? "");
+}
+
 async function elegirDestino(page: Page) {
   await page.getByTestId("campo-celula").selectOption({ label: "CEL-C" });
   await page.getByTestId("campo-qe").selectOption({ label: "QE2 Quality Engineer" });
   await expect(page.getByTestId("campo-sprint").locator("option", { hasText: "E5 Sprint 1" })).toHaveCount(1);
-  await page.getByTestId("campo-sprint").selectOption({ label: "E5 Sprint 1" });
+  await elegirSprint(page, "E5 Sprint 1");
 }
 
 test.describe("E5-F01 · Conexión con Jira", () => {
@@ -174,7 +180,7 @@ test.describe("E5-F01 · Conexión con Jira", () => {
       await expect(page.getByTestId("token-estado")).toContainText("termina en AB12");
       await expect(page.getByTestId("campo-sprint").locator("option", { hasText: "E5 Sprint 2" })).toHaveCount(1);
       await jiraFalso.limpiarSolicitudes();
-      await page.getByTestId("campo-sprint").selectOption({ label: "E5 Sprint 2" });
+      await elegirSprint(page, "E5 Sprint 2");
       await page.getByTestId("boton-probar-guardar").click();
       await expect(page.getByTestId("mensaje-conexion-ok")).toBeVisible();
       const llamadas = await jiraFalso.solicitudes();

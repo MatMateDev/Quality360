@@ -26,6 +26,8 @@ interface Props {
   onConectada: (oauth: ConexionOauthJira) => void;
   /** «Conectar con Jira» en la tarjeta del API token: lleva al selector, sin cambiar nada guardado. */
   onOfrecerOauth: () => void;
+  /** Se borró la conexión OAuth: el aviso `aviso-oauth-conectado` de la página ya no es cierto (DEF-E5O-03). */
+  onDesconectada: () => void;
 }
 
 function Fecha({ valor }: { valor: string }) {
@@ -81,7 +83,7 @@ function DatosOauth({ oauth }: { oauth: ConexionOauthJira }) {
  * Tarjeta de estado de la conexión (diseño OAuth §3, FO3). El chip refleja el método ACTIVO; la conexión OAuth guardada
  * mientras el API token sigue activo se muestra como «Lista, sin activar» sin tocar el chip (decisiones-mvp).
  */
-export function TarjetaEstadoConexion({ config, tokenDescifrable, conexion, onResultado, onConectada, onOfrecerOauth }: Props) {
+export function TarjetaEstadoConexion({ config, tokenDescifrable, conexion, onResultado, onConectada, onOfrecerOauth, onDesconectada }: Props) {
   const idTitulo = useId();
   const titulo = useRef<HTMLHeadingElement>(null);
   const aviso = useRef<HTMLDivElement>(null);
@@ -342,6 +344,7 @@ export function TarjetaEstadoConexion({ config, tokenDescifrable, conexion, onRe
           setDialogo(false);
           setDesconectada(true);
           onResultado(null);
+          onDesconectada();
         }}
         onSinConexion={() => void cliente.invalidateQueries({ queryKey: ["integraciones"] })}
       />

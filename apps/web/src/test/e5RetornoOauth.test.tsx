@@ -290,3 +290,47 @@ describe("E5-F08 · retorno sin sesión y por rol", () => {
     expect(estado()).toHaveTextContent("como Ana Pérez");
   });
 });
+
+// DEF-E5O-03 (E5-MAN-02 en producción): tras «Probar y guardar», el aviso seguía pidiendo «Probar y guardar» junto al mensaje de éxito.
+describe("E5-F08 · el aviso de conexión se va cuando ya no es cierto [E5-F08#9]", () => {
+  /** Vuelve de Atlassian con el API token activo: Conexión muestra el aviso que pide «Probar y guardar». */
+  async function volverConAviso() {
+    const user = userEvent.setup();
+    await abrirRetorno();
+    await esperarEstado("exito");
+    await user.click(screen.getByTestId("enlace-ir-conexion"));
+    expect(await screen.findByTestId("aviso-oauth-conectado")).toHaveTextContent("Pulsa «Probar y guardar» para confirmar.");
+    expect(await screen.findByTestId("opcion-oauth")).toBeChecked();
+    return user;
+  }
+
+  it("«Probar y guardar» con OAuth quita el aviso: queda solo el mensaje de éxito", async () => {
+    const user = await volverConAviso();
+    await user.click(screen.getByTestId("boton-probar-guardar"));
+    expect(await screen.findByTestId("mensaje-conexion-ok")).toHaveTextContent("Ahora Quality360 usa esta conexión en lugar del API token.");
+    expect(screen.queryByTestId("aviso-oauth-conectado")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("chip-conexion")).toHaveAttribute("data-estado", "conectado-oauth"));
+    expect(screen.queryByTestId("aviso-oauth-conectado")).not.toBeInTheDocument();
+  });
+
+  it("«Probar sin guardar» y un «Probar y guardar» que falla no lo quitan: el paso sigue pendiente", async () => {
+    const user = await volverConAviso();
+    await user.click(screen.getByTestId("boton-probar"));
+    expect(await screen.findByTestId("mensaje-conexion-ok")).toHaveTextContent("No se guardaron cambios.");
+    expect(screen.getByTestId("aviso-oauth-conectado")).toHaveTextContent("Pulsa «Probar y guardar» para confirmar.");
+    modoE5.prueba = "JIRA_PROYECTO_NO_ENCONTRADO";
+    await user.click(screen.getByTestId("boton-probar-guardar"));
+    expect(await screen.findByTestId("error-conexion")).toBeInTheDocument();
+    expect(screen.getByTestId("aviso-oauth-conectado")).toHaveTextContent("Pulsa «Probar y guardar» para confirmar.");
+    expect(screen.getByTestId("chip-conexion")).toHaveAttribute("data-estado", "conectado-api-token");
+  });
+
+  it("«Desconectar» quita el aviso: la conexión que anunciaba ya no existe", async () => {
+    const user = await volverConAviso();
+    await user.click(screen.getByTestId("boton-desconectar-jira"));
+    await user.click(screen.getByTestId("boton-confirmar-desconexion"));
+    expect(await screen.findByTestId("mensaje-desconexion-ok")).toBeInTheDocument();
+    expect(screen.queryByTestId("aviso-oauth-conectado")).not.toBeInTheDocument();
+    expect(estadoOauth.actual).toBeNull();
+  });
+});
