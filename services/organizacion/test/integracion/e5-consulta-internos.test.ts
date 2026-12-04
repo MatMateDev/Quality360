@@ -8,6 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
+import { diaCalendario } from '../../src/dominio/reglas/sprint.js';
 import { autorizacion, crearUsuarioDePrueba, limpiarBaseDeDatos, prisma, type UsuarioDePrueba } from '../ayudas.js';
 import { crearAppDePrueba } from '../ayudas-app.js';
 
@@ -27,7 +28,9 @@ let anaInactiva: UsuarioDePrueba;
 let celulaC: { id: string; nombre: string };
 let celulaA: { id: string; nombre: string };
 let sprint1: { id: string; nombre: string };
+let sprintTerminado: { id: string; nombre: string };
 let sprintDeA: { id: string; nombre: string };
+const DIA_MS = 86_400_000;
 
 const post = (ruta: string, cuerpo: unknown, quien: UsuarioDePrueba = admin) => request(app.getHttpServer()).post(ruta).set('authorization', autorizacion(quien.token)).send(cuerpo as object);
 
@@ -43,9 +46,15 @@ before(async () => {
   anaInactiva = await crearUsuarioDePrueba('ANALISTA_QA', { nombre: 'ANA8', activo: false });
   celulaC = await prisma.celula.create({ data: { nombre: 'CEL-C consulta' }, select: { id: true, nombre: true } });
   celulaA = await prisma.celula.create({ data: { nombre: 'CEL-A consulta' }, select: { id: true, nombre: true } });
-  const inicio = new Date('2026-10-01');
-  const fin = new Date('2026-10-14');
+  // Sprints en curso hoy: un respaldo vigente se propone tal cual (D227).
+  const hoy = diaCalendario(new Date());
+  const inicio = new Date(hoy.getTime() - 7 * DIA_MS);
+  const fin = new Date(hoy.getTime() + 6 * DIA_MS);
   sprint1 = await prisma.sprint.create({ data: { nombre: 'E5 Sprint 1', inicio, fin, celulaId: celulaC.id }, select: { id: true, nombre: true } });
+  sprintTerminado = await prisma.sprint.create({
+    data: { nombre: 'E5 Sprint terminado', inicio: new Date(hoy.getTime() - 21 * DIA_MS), fin: new Date(hoy.getTime() - 8 * DIA_MS), celulaId: celulaC.id },
+    select: { id: true, nombre: true },
+  });
   sprintDeA = await prisma.sprint.create({ data: { nombre: 'Sprint de CEL-A', inicio, fin, celulaId: celulaA.id }, select: { id: true, nombre: true } });
   // QE1 supervisa a ANA1 y a la inactiva; QE2 supervisa a ANA3.
   await prisma.supervision.create({ data: { qeId: qe1.id, analistaId: ana1.id, ...ACTOR } });
@@ -184,6 +193,23 @@ describe('POST /v1/interno/integraciones/asignaciones/validar [E5-B05-T04, T08, 
     assert.deepEqual(por.otracelula, { sprint: null, origen: null, sprintJiraNoEncontrado: true });
     assert.equal(por.explicito, null);
     assert.equal(por.sincelula, null);
+  });
+
+  it('D227: un respaldo que ya terminó se propone como el sprint en curso de su célula', async () => {
+    const r = await post(VALIDAR, {
+      asignaciones: [
+        { ref: 'terminado', celulaId: celulaC.id, proponerSprint: { nombreJira: null, respaldoId: sprintTerminado.id } },
+        { ref: 'conNombre', celulaId: celulaC.id, proponerSprint: { nombreJira: 'E5 Sprint terminado', respaldoId: sprintTerminado.id } },
+        { ref: 'otracelula', celulaId: celulaA.id, proponerSprint: { nombreJira: null, respaldoId: sprintTerminado.id } },
+      ],
+    });
+    assert.equal(r.status, 200);
+    const por = Object.fromEntries(r.body.resultados.map((x: { ref: string; sprintPropuesto: unknown }) => [x.ref, x.sprintPropuesto]));
+    assert.deepEqual(por.terminado, { sprint: { id: sprint1.id, nombre: 'E5 Sprint 1' }, origen: 'RESPALDO', sprintJiraNoEncontrado: false });
+    // El sprint que nombra Jira se respeta aunque haya terminado: solo el respaldo se pone al día.
+    assert.deepEqual(por.conNombre, { sprint: { id: sprintTerminado.id, nombre: 'E5 Sprint terminado' }, origen: 'JIRA', sprintJiraNoEncontrado: false });
+    // El respaldo sigue siendo de su célula (D120): para otra célula no se propone nada.
+    assert.deepEqual(por.otracelula, { sprint: null, origen: null, sprintJiraNoEncontrado: false });
   });
 
   it('proponerAnalista: con un solo Analista activo lo propone; con 0 o 2+ no; el inactivo no cuenta [E5-B07-T01, T02, T03, T10]', async () => {

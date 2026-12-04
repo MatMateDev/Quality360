@@ -380,7 +380,7 @@ export function FormularioConexionJira({
                   clave="sprint"
                   etiqueta="Sprint de respaldo"
                   error={err("sprint")}
-                  ayuda="Se usa cuando Jira trae un sprint que no existe en Quality360."
+                  ayuda="Se usa cuando Jira no trae un sprint que exista en Quality360. Cuando termina, las HDU nuevas van al sprint en curso de la célula."
                 >
                   {(props) => (
                     <select {...props} ref={referenciar("sprint")} data-testid="campo-sprint" value={campos.sprintId} onChange={(e) => cambiar("sprintId", e.target.value)}>

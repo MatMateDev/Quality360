@@ -86,3 +86,24 @@ export function sprintsPorGenerar(
     )
     .filter((sprint) => !nombres.has(sprint.nombre.toLowerCase()));
 }
+
+// ------------------------------------------------------------- respaldo de la importación (D227)
+
+/**
+ * D227: el sprint de respaldo no envejece. Mientras no termina, se usa tal cual. Si ya terminó `hoy`,
+ * se usa el sprint en curso de su célula (el que empezó más tarde, si hay más de uno) y, sin uno en
+ * curso, el próximo en empezar. Si la célula no tiene ninguno vigente, queda el respaldo.
+ * `hoy` es un día de calendario (ver `diaCalendario`).
+ */
+export function respaldoVigente<T extends { readonly inicio: Date; readonly fin: Date; readonly celulaId: string }>(
+  respaldo: T,
+  sprints: readonly T[],
+  hoy: Date,
+): T {
+  if (dia(respaldo.fin) >= dia(hoy)) return respaldo;
+  const vigentes = sprints.filter((sprint) => sprint.celulaId === respaldo.celulaId && dia(sprint.fin) >= dia(hoy));
+  const enCurso = vigentes.filter((sprint) => dia(sprint.inicio) <= dia(hoy));
+  if (enCurso.length > 0) return enCurso.reduce((elegido, sprint) => (dia(sprint.inicio) > dia(elegido.inicio) ? sprint : elegido));
+  if (vigentes.length > 0) return vigentes.reduce((elegido, sprint) => (dia(sprint.inicio) < dia(elegido.inicio) ? sprint : elegido));
+  return respaldo;
+}

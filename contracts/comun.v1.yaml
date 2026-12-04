@@ -4221,7 +4221,7 @@ components:
           $ref: '#/components/schemas/Uuid'
         sprintRespaldoId:
           $ref: '#/components/schemas/Uuid'
-          description: 'Debe pertenecer a `celulaId` (D120); si no, 422 `CATALOGO_INVALIDO` con `campo: sprintRespaldoId`.'
+          description: 'Debe pertenecer a `celulaId` (D120); si no, 422 `CATALOGO_INVALIDO` con `campo: sprintRespaldoId`. Cuando termina, las importaciones usan el sprint en curso de la célula o, sin uno, el próximo (D227); lo guardado no cambia.'
     SolicitudConfiguracionJiraOauth:
       type: object
       description: |
@@ -4259,7 +4259,7 @@ components:
           $ref: '#/components/schemas/Uuid'
         sprintRespaldoId:
           $ref: '#/components/schemas/Uuid'
-          description: 'Debe pertenecer a `celulaId` (D120); si no, 422 `CATALOGO_INVALIDO` con `campo: sprintRespaldoId`.'
+          description: 'Debe pertenecer a `celulaId` (D120); si no, 422 `CATALOGO_INVALIDO` con `campo: sprintRespaldoId`. Cuando termina, las importaciones usan el sprint en curso de la célula o, sin uno, el próximo (D227); lo guardado no cambia.'
     SolicitudPruebaJira:
       type: object
       description: «Probar sin guardar» con API token. Cada campo ausente se toma de la configuración guardada; sin configuración y con campos faltantes → 400.
@@ -5693,7 +5693,7 @@ components:
             - $ref: '#/components/schemas/CatalogoRef'
             - type: 'null'
         origen:
-          description: '`JIRA` (nombre encontrado en la célula), `RESPALDO` (el respaldo es de la célula) o `null` (sin propuesta).'
+          description: '`JIRA` (nombre encontrado en la célula), `RESPALDO` (el respaldo es de la célula; si ya terminó, se propone el sprint en curso de esa célula o, sin uno, el próximo, D227) o `null` (sin propuesta).'
           oneOf:
             - type: string
               enum: [JIRA, RESPALDO]
@@ -5905,7 +5905,7 @@ components:
           $ref: '#/components/schemas/DestinoHdu'
         sprintNoEncontrado:
           type: string
-          description: '`RESPALDO` (Jira: usa el sprint de respaldo con la advertencia `SPRINT_NO_ENCONTRADO`) o `ERROR` (archivo: la fila es error `SPRINT_NO_ENCONTRADO`).'
+          description: '`RESPALDO` (Jira: usa el sprint de respaldo con la advertencia `SPRINT_NO_ENCONTRADO`; si ya terminó, el sprint en curso de su célula, D227) o `ERROR` (archivo: la fila es error `SPRINT_NO_ENCONTRADO`).'
           enum: [RESPALDO, ERROR]
         filas:
           type: array
