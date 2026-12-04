@@ -211,3 +211,27 @@ Código certificado: `059a8f8` (DEF-E5O-01 en `4e4ce2f`, DEF-E5O-02 en `348b877`
 ### Sin cubrir
 
 Igual que en la ronda 1: E5-MAN-02 (manual, contra Atlassian real), Organización caída al renovar y el no seguimiento de redirecciones de punta a punta.
+
+## Ajustes posteriores · DEF-E5O-03 (2026-12-03)
+
+Defecto visto en producción (E5-MAN-02): tras «Probar y guardar» con éxito o tras «Desconectar», el aviso `aviso-oauth-conectado` («Pulsa «Probar y guardar» para confirmar») seguía visible y contradecía al éxito. Arreglo del commit 73d5591 (`onGuardada` / `onDesconectada`; «Probar sin guardar» y un guardado fallido no lo quitan).
+
+**Verificado (stack aislado construido desde esta rama, base `q360_qa_e5o`, un solo worker, sin reintentos, sin otra corrida concurrente):**
+
+| Verificación | Resultado |
+| --- | --- |
+| Vitest completo del portal (`apps/web`, sin `.env.local`) | 506 de 506 (39 archivos), incluidas las 3 pruebas nuevas de `e5RetornoOauth.test.tsx` |
+| `e5-f08-oauth.spec.ts` | 24 de 24: T01 a T20c, incluidas T13 (aviso con `count 0` tras «Probar y guardar» y foco fuera de `<body>`), T15, T16, T17 (desconexión) y T11 |
+| `e5-a11y-oauth.spec.ts` | 4 de 4 (T01 a T04) |
+| `e5-f01-conexion.spec.ts` (usa el mismo formulario) | 13 de 13 (T01 a T10, T09 por 3 roles y T09 API) |
+| Total E2E de la corrida final | 41 de 41 de `e5-e2e` (más 9 de preparación de sesiones), 0 fallos, 0 intermitentes |
+
+**Ajuste de pruebas por D225 (no es el arreglo):** el PR #21 cambió las opciones de sprint del formulario de conexión (rango de fechas en la etiqueta; solo sprint en curso y próximos), de modo que `selectOption({ label: "E5 Sprint 1" })` ya no encontraba la opción (T13, T15, T16 y F01-T07). `elegirDestino` y T07 ahora toman la opción por `hasText` (se conserva el `toHaveCount(1)`) y seleccionan por su `value`. La afirmación no se debilita.
+
+**T11:** `pilaSinOauth` levanta una instancia extra de Integraciones (:3108) con `node --env-file=.env` dentro de `services/integraciones`; en un checkout limpio ese `.env` no existe y la prueba falla por entorno (no por producto). Con ese `.env` (ignorado por git, hecho desde la configuración del stack aislado) pasa. Limitación del entorno, no defecto.
+
+**Nota de la corrida:** dos corridas de Playwright a la vez sobre el mismo stack (comparten los simulados :4010/:4011 y la base) se pisan y producen fallos falsos (`ECONNREFUSED :4011`, chips «sin-conectar»). La corrida válida es la que se ejecutó sola.
+
+**Seguimiento fuera de alcance:** otras specs de E5 que seleccionen sprint por etiqueta exacta pueden estar rotas por D225 (no se ejecutaron aquí); `e5-f05-asignacion` solo comprueba ausencias.
+
+**Dictamen: CERTIFICADO** para DEF-E5O-03. Sin defectos de producto abiertos.
