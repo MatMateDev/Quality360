@@ -138,7 +138,7 @@ describe('upsert · crear [E5-B03#2, E2-B01]', () => {
     assert.equal((auditoria[0]?.despues as { origen?: string }).origen, 'JSON');
   });
 
-  it('sin prioridad queda MEDIA; con origen JIRA guarda la clave y el enlace; el sprint de respaldo con advertencia', async () => {
+  it('sin prioridad queda MEDIA; con origen JIRA guarda la clave y el enlace; el sprint de respaldo al día con advertencia', async () => {
     const r = await enviar(
       [fila(1, 'CRE-2', { sprint: 'Sprint inexistente', claveExterna: 'CRE-2', urlExterna: 'https://x.atlassian.net/browse/CRE-2' })],
       { origen: 'JIRA', sprintNoEncontrado: 'RESPALDO' },
@@ -150,8 +150,13 @@ describe('upsert · crear [E5-B03#2, E2-B01]', () => {
     assert.equal(hdu?.origen, 'JIRA');
     assert.equal(hdu?.claveExterna, 'CRE-2');
     assert.equal(hdu?.urlExterna, 'https://x.atlassian.net/browse/CRE-2');
-    const vigente = await prisma.historiaSprint.findFirst({ where: { hduId: hdu?.id, fechaRetiro: null } });
-    assert.equal(vigente?.sprintId, sprint1.id);
+    // D227: el respaldo (E5 Sprint 1) terminó el 14-10 y la célula no tiene otro vigente, así que la HDU va al
+    // sprint en curso del calendario de su célula (D225), no a uno ya terminado.
+    const vigente = await prisma.historiaSprint.findFirst({ where: { hduId: hdu?.id, fechaRetiro: null }, include: { sprint: true } });
+    const enCurso = sprintsPorGenerar([celulaC], [], diaCalendario(new Date()))[0];
+    assert.equal(vigente?.sprint?.nombre, enCurso?.nombre);
+    assert.equal(vigente?.sprint?.celulaId, celulaC.id);
+    assert.notEqual(vigente?.sprintId, sprint1.id);
   });
 
   it('errores de fila sin abortar el lote: código, título, prioridad, célula, sprint, QE y SPRINT_REQUERIDO', async () => {
@@ -233,6 +238,10 @@ describe('upsert · actualizar y no tocar [E5-B03-T05, T07, T08]', () => {
     await request(app.getHttpServer()).post(`/v1/hdu/${creada.id}/estado`).set('authorization', autorizacion(qe2.token)).send({ estado: 'DISENO_PRUEBAS' }).expect(200);
     const historialAntes = await prisma.hduHistorialEstado.count({ where: { hduId: creada.id } });
     const asignacionesAntes = await prisma.hduHistorialAsignacion.count({ where: { hduId: creada.id } });
+    // El sprint con que se creó (el respaldo, al día por D227) es el que debe seguir después de actualizar.
+    const sprintAntes = (await prisma.historiaSprint.findMany({ where: { hduId: creada.id, fechaRetiro: null } })).map((s) => s.sprintId);
+    assert.equal(sprintAntes.length, 1);
+    assert.notEqual(sprintAntes[0], sprint2.id);
 
     const r = await enviar([fila(1, 'NT-1', { titulo: 'Título nuevo', prioridad: 'CRITICA', qeCorreo: qe1.correo, celula: celulaA.nombre, sprint: sprint2.nombre })]);
     assert.equal(r.status, 200);
@@ -247,7 +256,7 @@ describe('upsert · actualizar y no tocar [E5-B03-T05, T07, T08]', () => {
     assert.equal(despues?.titulo, 'Título nuevo');
     assert.equal(despues?.prioridad, 'CRITICA');
     const vigente = await prisma.historiaSprint.findMany({ where: { hduId: creada.id, fechaRetiro: null } });
-    assert.deepEqual(vigente.map((s) => s.sprintId), [sprint1.id]);
+    assert.deepEqual(vigente.map((s) => s.sprintId), sprintAntes);
     assert.equal(await prisma.hduHistorialEstado.count({ where: { hduId: creada.id } }), historialAntes);
     assert.equal(await prisma.hduHistorialAsignacion.count({ where: { hduId: creada.id } }), asignacionesAntes);
   });

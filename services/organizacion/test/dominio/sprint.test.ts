@@ -6,6 +6,7 @@ import {
   diaCalendario,
   estadoSprintPorFechas,
   nombreSprintDeCalendario,
+  respaldoVigente,
   sprintsPorGenerar,
 } from '../../src/dominio/reglas/sprint.js';
 
@@ -105,5 +106,34 @@ describe('dominio/reglas/sprint · calendario del año (D225)', () => {
       nuevos.map((s) => s.nombre),
       ['Sprint 2026.24 · Pagos', 'Sprint 2026.26 · Pagos'],
     );
+  });
+});
+
+describe('dominio/reglas/sprint · respaldo que no envejece (D227)', () => {
+  const sprint = (id: string, inicio: string, fin: string, celulaId = 'clientes') => ({ id, inicio: new Date(inicio), fin: new Date(fin), celulaId });
+  const s24 = sprint('2026.24', '2026-11-23', '2026-12-06');
+  const s25 = sprint('2026.25', '2026-12-07', '2026-12-20');
+  const s26 = sprint('2026.26', '2026-12-21', '2027-01-03');
+  const deOtraCelula = sprint('pagos.25', '2026-12-07', '2026-12-20', 'pagos');
+
+  it('un respaldo que no ha terminado se usa tal cual, también su último día', () => {
+    assert.equal(respaldoVigente(s24, [s24, s25, s26], new Date('2026-11-30')).id, '2026.24');
+    assert.equal(respaldoVigente(s24, [s24, s25, s26], new Date('2026-12-06')).id, '2026.24');
+    assert.equal(respaldoVigente(s25, [s24, s25, s26], new Date('2026-11-30')).id, '2026.25', 'uno próximo también sirve');
+  });
+
+  it('uno terminado se cambia por el sprint en curso de su misma célula', () => {
+    assert.equal(respaldoVigente(s24, [deOtraCelula, s24, s25, s26], new Date('2026-12-07')).id, '2026.25');
+    assert.equal(respaldoVigente(s24, [s24, s25, s26], new Date('2026-12-25')).id, '2026.26');
+  });
+
+  it('con dos en curso elige el que empezó más tarde; sin uno en curso, el próximo', () => {
+    const largo = sprint('largo', '2026-11-01', '2026-12-31');
+    assert.equal(respaldoVigente(s24, [largo, s25, s26], new Date('2026-12-08')).id, '2026.25');
+    assert.equal(respaldoVigente(s24, [s24, s26], new Date('2026-12-10')).id, '2026.26');
+  });
+
+  it('si su célula no tiene ningún sprint vigente, queda el respaldo', () => {
+    assert.equal(respaldoVigente(s24, [s24, deOtraCelula], new Date('2026-12-08')).id, '2026.24');
   });
 });

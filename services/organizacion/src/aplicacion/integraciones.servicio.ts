@@ -36,6 +36,7 @@ import {
 } from '../dominio/repositorios/integracion-hdu.repositorio.js';
 import { USUARIO_REPOSITORIO, type UsuarioRepositorio } from '../dominio/repositorios/usuario.repositorio.js';
 import type { Actor, Celula, EstadoHdu, OrigenHdu, PrioridadHdu, Sprint, Usuario } from '../dominio/tipos.js';
+import { respaldoAlDia } from './calendario-sprints.js';
 
 export interface EstadoCodigoHdu {
   codigo: string;
@@ -218,9 +219,13 @@ export class IntegracionesAplicacion {
     const equipos = new Map<string, Promise<string[]>>();
     const activos = new Map<string, Promise<Array<{ id: string; nombre: string; correo: string }>>>();
     const porNombre = new Map<string, Promise<Sprint | null>>();
+    const respaldos = new Map<string, Promise<Sprint | null>>();
+    const ahora = new Date();
     const celula = (id: string) => memo(celulas, id, () => this.catalogos.buscarCelula(id));
     const sprint = (id: string) => memo(sprints, id, () => this.catalogos.buscarSprint(id));
     const usuario = (id: string) => memo(usuarios, id, () => this.usuarios.buscarPorId(id));
+    // D227: el respaldo que ya terminó se propone como el sprint en curso de su célula.
+    const respaldoDe = (id: string) => memo(respaldos, id, async () => respaldoAlDia(this.catalogos, await sprint(id), ahora, this.registro));
 
     const resultados: AsignacionValidada[] = [];
     for (const a of asignaciones) {
@@ -244,7 +249,7 @@ export class IntegracionesAplicacion {
         const nombreBuscado = nombreJira !== null && nombreJira.trim().length > 0 ? nombreJira.trim() : null;
         const [delNombre, respaldo] = await Promise.all([
           nombreBuscado === null ? null : memo(porNombre, `${celulaEnc.id}|${nombreBuscado.toLowerCase()}`, () => this.catalogos.buscarSprintDeCelulaPorNombre(celulaEnc.id, nombreBuscado)),
-          respaldoId === null ? null : sprint(respaldoId),
+          respaldoId === null ? null : respaldoDe(respaldoId),
         ]);
         const propuesta: PropuestaSprint = proponerSprint({ nombreJira: nombreBuscado, sprintDeLaCelulaConEseNombre: delNombre, respaldo, celulaId: celulaEnc.id });
         const elegido = propuesta.sprintId === null ? null : (propuesta.sprintId === delNombre?.id ? delNombre : respaldo);
@@ -313,7 +318,8 @@ export class IntegracionesAplicacion {
     if (entrada.consultaId !== undefined) return this.confirmar(entrada, actor);
     const solicitud = entrada as SolicitudArchivo;
     const destino = await this.resolverDestino(solicitud.destino);
-    const respaldo = await this.catalogos.buscarSprint(solicitud.destino.sprintRespaldoId);
+    // D227: si el sprint de respaldo ya terminó, las filas que lo usan van al sprint en curso de su célula.
+    const respaldo = await respaldoAlDia(this.catalogos, await this.catalogos.buscarSprint(solicitud.destino.sprintRespaldoId), new Date(), this.registro);
     const qeDestino = await this.usuarios.buscarPorId(solicitud.destino.qeResponsableId);
     const contexto: ContextoLote = { solicitud, actor, destino, respaldo, qeDestino };
 
